@@ -11,7 +11,7 @@ An offline-first app (installable PWA plus an optional Node backend) for Indian 
 | **Study planner** | A daily plan built from your exam date, hours, weak subjects and mistakes due for review, with phases and optional daily reminders |
 | **Previous papers** | 10-year archive (2017–2026) of CDS I/II and AFCAT 1/2: official sources, your own copy links, score log |
 | **Practice** | 500+ hand-written questions with Easy/Medium/Hard levels and topic practice with explanations; a **10-mock series** for each CDS paper and AFCAT at full length; unlimited generated maths, verbal reasoning and **non-verbal (figure) reasoning** questions; full CDS Maths and AFCAT mocks with real marking and timer; analytics; spaced-repetition mistake notebook |
-| **SSB & AFSB** | Original drawn pictures for PPDT/TAT (hazy for PPDT), **speak-aloud practice** for narration, lecturette and interview with a delivery analysis, a **360° SD builder** that compares what parents, teachers and friends say, 5-day procedure, 15 OLQs + self-rating, AFSB & CPSS, timed OIR / PPDT / TAT / WAT / SRT / SD tools, GTO guide with lecturette & GD timers, interview question bank with saved answers, documents/packing/medical checklists |
+| **SSB & AFSB** | 194 original drawn pictures for PPDT/TAT (hazy for PPDT), **speak-aloud practice** for narration, lecturette and interview with a delivery analysis, a **360° SD builder** that compares what parents, teachers and friends say, 5-day procedure, 15 OLQs + self-rating, AFSB & CPSS, timed OIR / PPDT / TAT / WAT / SRT / SD tools, GTO guide with lecturette & GD timers, interview question bank with saved answers, documents/packing/medical checklists |
 | **Fitness** | **GPS run tracker** (1.6 / 2.4 km test modes, splits, pace, weekly +10% target), workout logging, Army/Navy/Air Force standards (minimum vs target), progress charts, BMI, 12-week plan |
 | **AI coach** | Offline rule-based feedback; Claude-powered OLQ feedback when the server has an API key |
 
@@ -20,7 +20,7 @@ An offline-first app (installable PWA plus an optional Node backend) for Indian 
 ```bash
 npm install     # optional: only installs the AI SDK
 npm start       # → http://localhost:8080
-npm test        # 49 unit/content/API tests
+npm test        # 51 unit/content/API tests
 npm run test:e2e   # browser smoke test (Playwright + Chromium)
 ```
 
@@ -35,7 +35,7 @@ To enable the AI coach, set `ANTHROPIC_API_KEY` on the server. See `docs/DEPLOYM
 | Frontend | ✅ | `public/` |
 | Backend | ✅ | `server/` |
 | API documentation | ✅ | [docs/API.md](docs/API.md) |
-| Testing report | ✅ (49/49 unit, 26/26 e2e, Lighthouse 99/100/100/100) | [docs/TESTING_REPORT.md](docs/TESTING_REPORT.md) |
+| Testing report | ✅ (51/51 unit, 26/26 e2e, Lighthouse 99/100/100/100) | [docs/TESTING_REPORT.md](docs/TESTING_REPORT.md) |
 | Security audit | ✅ | [docs/SECURITY_AUDIT.md](docs/SECURITY_AUDIT.md) |
 | Production deployment | ✅ ready (Dockerfile + CI); **needs your hosting account & domain** | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) |
 | Privacy policy | ✅ | [public/privacy.html](public/privacy.html), [docs/PRIVACY_POLICY.md](docs/PRIVACY_POLICY.md) |

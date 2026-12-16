@@ -2,7 +2,7 @@ import { h, card, pageTitle, list, btn, link, details, countdown, toast, fmtDate
 import { OLQS, SSB_PROCEDURE, AFSB, GUIDES, WAT_WORDS, WAT_EXAMPLES, SRT_SITUATIONS, PICTURE_PROMPTS, INTERVIEW_QUESTIONS, LECTURETTE_TOPICS, GD_TOPICS, DOCUMENTS, PACKING, MEDICAL_BASICS } from '../data/ssb.js';
 import { watFeedback, srtFeedback, storyFeedback, sdFeedback } from '../lib/feedback.js';
 import { uid } from '../lib/store.js';
-import { SCENES, renderScene } from '../lib/scenes.js';
+import { renderScene, getScene, sceneAt, SCENE_TOTAL } from '../lib/scenes.js';
 import { analyseSpeech, SPEAK_KINDS } from '../lib/speech-analysis.js';
 import { startDictation, speechSupported } from '../lib/native.js';
 import { SD_TRAITS, SD_ROLES, compare360, questionnaireText } from '../lib/sd360.js';
@@ -243,9 +243,9 @@ function timedSeries({ store, onLeave }, cfg) {
 function storyTest({ store, onLeave }, cfg) {
   const root = h('div', {});
   const n = cfg.blankLast ? cfg.count - 1 : cfg.count;
-  const scenes = sample(SCENES, Math.min(n, SCENES.length)).map((sc) => ({ scene: sc, text: sc.alt }));
-  const extra = sample(PICTURE_PROMPTS, Math.max(0, n - scenes.length)).map((t) => ({ scene: null, text: t }));
-  const prompts = [...scenes, ...extra];
+  // Pool: 14 hand-drawn + 180 composed pictures, so sessions rarely repeat.
+  const pool = Array.from({ length: SCENE_TOTAL() }, (_, k) => k);
+  const prompts = sample(pool, n).map((k) => { const sc = sceneAt(k); return { scene: sc, text: sc.alt }; });
   if (cfg.blankLast) prompts.push({ scene: null, blank: true, text: 'BLANK SLIDE: write a story of your own choice, usually about your own positive goal.' });
   const stories = [];
   let i = 0, t = null;
@@ -279,7 +279,7 @@ function storyTest({ store, onLeave }, cfg) {
     const scored = stories.map((s) => ({ ...s, fb: storyFeedback(s.text) }));
     store.update((st) => { st.ssb.tat.push({ id: uid(), date: new Date().toISOString(), kind: cfg.title, total: scored.length, attempted: scored.filter((x) => x.text).length, avg: Math.round((scored.reduce((n, x) => n + x.fb.score, 0) / scored.length) * 100) / 100, stories: scored.map(({ prompt, characters, text }) => ({ prompt, characters, text })) }); st.ssb.tat = st.ssb.tat.slice(-30); });
     root.replaceChildren(...kids(back(), pageTitle(`${cfg.title}: review`),
-      scored.map((s, k) => card(h('h2', {}, `Story ${k + 1}`), s.sceneId ? renderScene(SCENES.find((x) => x.id === s.sceneId), { hazy: false, label: s.prompt }) : null, h('p', { class: 'small muted' }, s.sceneId ? `What the sketch shows: ${s.prompt}` : s.prompt), s.characters ? h('p', {}, `Characters: ${s.characters}`) : null, h('p', { style: { whiteSpace: 'pre-wrap' } }, s.text || '(blank)'), list(s.fb.notes), s.fb.olqs.length ? h('p', { class: 'small' }, `OLQs shown: ${s.fb.olqs.join(', ')}`) : null)),
+      scored.map((s, k) => card(h('h2', {}, `Story ${k + 1}`), s.sceneId ? renderScene(getScene(s.sceneId), { hazy: false, label: s.prompt }) : null, h('p', { class: 'small muted' }, s.sceneId ? `What the sketch shows: ${s.prompt}` : s.prompt), s.characters ? h('p', {}, `Characters: ${s.characters}`) : null, h('p', { style: { whiteSpace: 'pre-wrap' } }, s.text || '(blank)'), list(s.fb.notes), s.fb.olqs.length ? h('p', { class: 'small' }, `OLQs shown: ${s.fb.olqs.join(', ')}`) : null)),
       cfg.title === 'PPDT' ? card(h('h2', {}, 'Next: narration'), h('p', {}, 'Say your story aloud in 1 minute. The speak-aloud tool times you and checks pace and filler words.'), link('Narrate aloud →', '#/ssb/speak?kind=narration', 'btn small')) : null,
       h('div', { class: 'row' }, link('Try again', `#/ssb/${cfg.title.toLowerCase()}?r=${Date.now()}`, 'btn primary'), link('AI coach on a story', '#/coach?kind=tat', 'btn'))));
   };

@@ -96,6 +96,6 @@ export default function settings({ store, rerender }) {
     card(h('h2', {}, 'Danger zone'), btn('Erase all data on this device', () => {
       if (confirm('This permanently erases all progress on this device. Continue?')) { store.reset(); applyTheme('auto'); toast('All data erased'); location.hash = '#/'; }
     }, 'danger')),
-    h('p', { class: 'small muted' }, 'CommissionPrep v1.2.0 · Not affiliated with UPSC, the Indian Army, Indian Navy or Indian Air Force.'),
+    h('p', { class: 'small muted' }, 'CommissionPrep v1.2.1 · Not affiliated with UPSC, the Indian Army, Indian Navy or Indian Air Force.'),
   );
 }

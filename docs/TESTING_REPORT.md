@@ -1,19 +1,19 @@
 # Testing Report
 
-**Build:** 1.2.0 · **Date:** 16 Dec 2026 · **Environment:** Node 22.23, Chromium (Playwright), Linux
+**Build:** 1.2.1 · **Date:** 16 Dec 2026 · **Environment:** Node 22.23, Chromium (Playwright), Linux
 
 ## Summary
 
 | Suite | Command | Result |
 |---|---|---|
-| Unit, content & API tests | `npm test` | **49 / 49 passed** |
+| Unit, content & API tests | `npm test` | **51 / 51 passed** |
 | End-to-end browser smoke test (mobile 390×844 + desktop) | `npm run test:e2e` | **26 / 26 steps passed, 0 JavaScript errors** |
 
 | Lighthouse 12 (mobile, local server) | `npx lighthouse http://127.0.0.1:8080/` | **Performance 99 · Accessibility 100 · Best practices 100 · SEO 100** (FCP 1.2 s, LCP 1.9 s, TBT 10 ms, CLS 0) |
 
 Both suites run in CI on every push (`.github/workflows/ci.yml`), along with a Docker build.
 
-## 0. v1.2 features (`test/v12.test.js`, 13 tests)
+## 0. v1.2 features (`test/v12.test.js`, 15 tests)
 
 - Official papers: 20 CDS sittings, 60 distinct https links on upsc.gov.in. The links were spot-checked and return `200 application/pdf`.
 - Cut-offs: every value is within its maximum. AFA is the highest written cut-off in every sitting, and final ≥ written.
@@ -21,7 +21,19 @@ Both suites run in CI on every push (`.github/workflows/ci.yml`), along with a D
 - "Where you stand" projects missing papers and enforces the 20% per-paper minimum.
 - Question bank: ≥ 500 questions, unique ids, distinct options, levels 1–3. **Answer positions are balanced** (no letter above 30%).
 - Every current-affairs item has an https source. The mock series is stable per mock number and full length.
+- Composed PPDT/TAT pictures: 180 distinct layouts, every person inside the frame, ids round-trip. Vocabulary: unique words, complete entries, a stable word of the day.
 - Planner phases, GPS (haversine, rejects noisy fixes, km splits, +10% target), speech analysis (fillers, wpm, structure), 360° SD comparison, scene primitives.
+
+### Competitor comparison (v1.2.1)
+
+Compared against Target SSB, SSB Buddy, PW and SSBCrack store listings. Gaps found and closed:
+
+| Gap | Change |
+|---|---|
+| Others advertise hundreds of PPDT/TAT pictures; we had 14 | A scene composer (9 settings × 10 casts × mirror) adds 180 original pictures. Review text is generated from the same data, so it always matches the sketch. The first render had people overlapping furniture in room scenes; fixed after visual review. |
+| Daily vocabulary / newspaper words (Target SSB) | A word-of-the-day card on Home: 90 exam words with meaning, synonym, antonym and an original example |
+
+Not copied: peer voting and all-India rank need a server with accounts and moderation. They stay on the roadmap (`docs/PRODUCT.md`).
 
 ### Defects found and fixed during v1.2 testing
 

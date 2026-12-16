@@ -10,7 +10,7 @@ import { buildPlan, phaseFor } from '../public/js/lib/planner.js';
 import { haversine, addFix, newTrack, weeklyTarget, paceSecPerKm, fmtPace } from '../public/js/lib/gps.js';
 import { analyseSpeech } from '../public/js/lib/speech-analysis.js';
 import { compare360, questionnaireText, SD_TRAITS } from '../public/js/lib/sd360.js';
-import { SCENES, PRIMITIVES } from '../public/js/lib/scenes.js';
+import { SCENES, PRIMITIVES, composeScene, getScene, GENERATED_COUNT, SCENE_TOTAL } from '../public/js/lib/scenes.js';
 
 test('official CDS papers: all 20 sittings 2017–2026 with 3 official https UPSC PDFs', () => {
   const ids = Object.keys(CDS_OFFICIAL);
@@ -175,4 +175,32 @@ test('picture scenes use only known primitives and have unique ids', () => {
     assert.ok(s.alt.length > 20);
     for (const [name] of s.parts) assert.ok(PRIMITIVES.includes(name), `${s.id}: ${name}`);
   }
+});
+
+test('composed scenes: 180 distinct, in-frame, look-up round-trips', () => {
+  assert.equal(GENERATED_COUNT, 180);
+  assert.equal(SCENE_TOTAL(), SCENES.length + 180);
+  const keys = new Set();
+  for (let n = 0; n < GENERATED_COUNT; n++) {
+    const s = composeScene(n);
+    keys.add(JSON.stringify([s.parts, s.flip]));
+    assert.match(s.alt, /^[A-Z].+\.$/);
+    for (const [name, ...a] of s.parts) {
+      assert.ok(PRIMITIVES.includes(name));
+      if (name === 'person') assert.ok(a[0] >= 10 && a[0] <= 390 && a[1] <= 260, `${s.id} person off-frame`);
+    }
+    assert.deepEqual(getScene(s.id), s);
+  }
+  assert.equal(keys.size, 180);
+  assert.equal(getScene('river').id, 'river');
+  assert.equal(getScene('nope'), null);
+});
+
+test('vocabulary: unique words, complete entries, word of the day is stable and cycles', async () => {
+  const { VOCAB, wordOfDay } = await import('../public/js/data/vocab.js');
+  assert.ok(VOCAB.length >= 80);
+  assert.equal(new Set(VOCAB.map((w) => w.word)).size, VOCAB.length);
+  for (const w of VOCAB) for (const k of ['word', 'pos', 'meaning', 'syn', 'ant', 'example']) assert.ok(w[k], `${w.word}.${k}`);
+  assert.equal(wordOfDay('2026-12-16'), wordOfDay('2026-12-16'));
+  assert.notEqual(wordOfDay('2026-12-16').word, wordOfDay('2026-12-17').word);
 });

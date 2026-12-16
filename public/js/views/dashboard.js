@@ -1,5 +1,6 @@
 import { h, card, stat, pageTitle, link, today } from '../lib/ui.js';
 import { buildPlan } from '../lib/planner.js';
+import { wordOfDay } from '../data/vocab.js';
 import { streak, daysUntil } from '../lib/store.js';
 import { weakTopics, dueMistakes } from '../lib/quiz.js';
 
@@ -52,6 +53,7 @@ export default function dashboard({ store }) {
       ),
     ),
     plannerCard(s),
+    wordCard(),
     card(h('h2', {}, 'Tip of the day'), h('p', {}, tip)),
     h('div', { class: 'grid' },
       tile('#/planner', 'Study planner', 'Your week-by-week plan to the exam and today\'s adaptive tasks.'),
@@ -80,6 +82,16 @@ function plannerCard(s) {
   const done = plan.tasks.filter((_, i) => s.planner.done[`${d}:${i}`]).length;
   return card(h('div', { class: 'spread' }, h('h2', {}, `Today's plan · ${done}/${plan.tasks.length}`), link('Open planner', '#/planner', 'btn small')),
     h('ul', { class: 'tasks compact' }, plan.tasks.slice(0, 4).map((t, i) => h('li', { class: s.planner.done[`${d}:${i}`] ? 'done' : '' }, h('a', { href: t.href }, t.label), h('span', { class: 'pill' }, `${t.minutes} min`)))));
+}
+
+function wordCard() {
+  const w = wordOfDay(today());
+  return card(
+    h('p', { class: 'small muted' }, 'Word of the day'),
+    h('h2', {}, w.word, ' ', h('span', { class: 'small muted' }, `(${w.pos})`)),
+    h('p', {}, w.meaning),
+    h('p', { class: 'small' }, h('strong', {}, 'Synonym: '), w.syn, w.ant && w.ant !== '—' ? ' · ' : '', w.ant && w.ant !== '—' ? h('strong', {}, 'Antonym: ') : null, w.ant && w.ant !== '—' ? w.ant : null),
+    h('p', { class: 'small muted' }, `“${w.example}”`));
 }
 
 function tile(href, title, body) {

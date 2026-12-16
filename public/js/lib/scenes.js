@@ -69,22 +69,73 @@ export const SCENES = [
   { id: 'crowd', alt: 'A person standing on a raised platform addressing a small crowd.', parts: [['building', 20, 210, 80, 120], ['path', 'M150,180 L260,180 L260,210 L150,210 Z'], ['person', 205, 180, 1, 'point', 1], ['person', 140, 240, 0.7, 'stand'], ['person', 180, 244, 0.7, 'stand'], ['person', 230, 244, 0.7, 'stand'], ['person', 275, 240, 0.7, 'stand']] },
 ];
 
+// ---------------- composer: setting × cast × mirror → 180 more pictures.
+// Each setting gives a backdrop, a ground line and the free x-range where
+// people can stand; each cast places people relative to that range and
+// describes them. The description is generated from the same data that
+// draws the picture, so the review text always matches the sketch.
+const SETTINGS = [
+  { key: 'riverbank', where: 'at a riverbank', y: 200, x: [40, 220], parts: [['water', 205, 230, 400], ['boat', 300, 220, 0.8], ['tree', 30, 200, 0.8]] },
+  { key: 'hillroad', where: 'on a hill road', y: 210, x: [120, 330], parts: [['hill', 'L0,150 Q200,110 400,150'], ['road', 210], ['jeep', 20, 215, 0.9]] },
+  { key: 'office', where: 'in a room with a table and a board', y: 225, x: [115, 250], parts: [['board', 270, 225], ['table', 15, 225, 80]] },
+  { key: 'village', where: 'in a village', y: 215, x: [60, 260], parts: [['hill', 'L0,195 L400,200'], ['house', 300, 200, 0.9], ['tree', 30, 200, 1]] },
+  { key: 'camp', where: 'at a camp in the hills', y: 220, x: [130, 330], parts: [['mountain', 'L120,90 L220,150 L330,80 L400,140'], ['hill', 'L0,215 L400,210'], ['tent', 20, 215], ['flag', 360, 214]] },
+  { key: 'street', where: 'beside a town street', y: 225, x: [150, 360], parts: [['building', 20, 230, 70, 150], ['building', 95, 230, 45, 100], ['road', 236]] },
+  { key: 'hospital', where: 'in a room with a bed', y: 228, x: [170, 305], parts: [['bed', 30, 228], ['doorway', 330, 228]] },
+  { key: 'field', where: 'in an open field', y: 225, x: [60, 300], parts: [['sun', 340, 60], ['hill', 'L0,185 Q200,165 400,190'], ['building', 320, 188, 50, 60]] },
+  { key: 'mountain', where: 'on a mountain slope', y: 215, x: [100, 300], parts: [['mountain', 'L60,70 L180,140 L280,50 L400,120'], ['hill', 'L0,230 L400,170'], ['tree', 360, 180, 0.7]] },
+];
+// Cast positions are fractions of the setting's free range; facing 1 = right.
+const CASTS = [
+  { who: 'two people facing each other, one pointing', people: [[0.25, 'stand', 1], [0.6, 'point', -1]] },
+  { who: 'a person lying on the ground with another kneeling beside them', people: [[0.3, 'lie', 1], [0.65, 'kneel', -1]] },
+  { who: 'a small group seated while one person stands and talks', people: [[0.1, 'sit', 1], [0.3, 'sit', 1], [0.55, 'point', -1], [0.8, 'sit', -1]] },
+  { who: 'one person walking away while another watches', people: [[0.15, 'stand', 1], [0.75, 'walk', 1]] },
+  { who: 'two people carrying something together', people: [[0.3, 'carry', 1], [0.55, 'carry', 1]] },
+  { who: 'a single person sitting alone', people: [[0.5, 'sit', 1]] },
+  { who: 'three people walking in the same direction', people: [[0.15, 'walk', 1], [0.4, 'walk', 1], [0.65, 'walk', 1]] },
+  { who: 'one person pointing while two others bend over something', people: [[0.1, 'point', 1], [0.45, 'bend', 1], [0.7, 'bend', -1]] },
+  { who: 'an older person seated and a younger one standing in front of them', people: [[0.25, 'sit', 1], [0.7, 'stand', -1]] },
+  { who: 'one person running towards another who is bending down', people: [[0.15, 'walk', 1], [0.7, 'bend', -1]] },
+];
+export const GENERATED_COUNT = SETTINGS.length * CASTS.length * 2;
+
+export function composeScene(n) {
+  const i = ((n % GENERATED_COUNT) + GENERATED_COUNT) % GENERATED_COUNT;
+  const flip = i % 2 === 1, rest = Math.floor(i / 2);
+  const st = SETTINGS[rest % SETTINGS.length], cast = CASTS[Math.floor(rest / SETTINGS.length)];
+  const [x0, x1] = st.x, size = st.key === 'office' || st.key === 'hospital' ? 0.95 : 0.85;
+  const people = cast.people.map(([fx, pose, f]) => ['person', Math.round(x0 + fx * (x1 - x0)), st.y, size, pose, f]);
+  const who = cast.who.charAt(0).toUpperCase() + cast.who.slice(1);
+  return { id: `gen-${i}`, flip, alt: `${who} ${st.where}.`, parts: [...st.parts, ...people] };
+}
+// Look up any scene: a hand-drawn one by id, or a composed one by "gen-N".
+export function getScene(id) {
+  const m = /^gen-(\d+)$/.exec(id || '');
+  return m ? composeScene(Number(m[1])) : SCENES.find((s) => s.id === id) || null;
+}
+export const SCENE_TOTAL = () => SCENES.length + GENERATED_COUNT;
+// The whole pool: hand-drawn scenes first, then composed ones.
+export function sceneAt(k) { return k < SCENES.length ? SCENES[k] : composeScene(k - SCENES.length); }
+
 // Draw a scene. Each picture gets its own grain seed.
 export function renderScene(scene, { hazy = true, label = 'Practice picture' } = {}) {
   const svg = el('svg', { viewBox: '0 0 400 260', class: `scene ${hazy ? 'hazy' : ''}`, role: 'img', 'aria-label': label });
   const fid = `haze-${scene.id}`;
   const defs = el('defs');
   const filt = el('filter', { id: fid, x: '-5%', y: '-5%', width: '110%', height: '110%' });
-  filt.append(el('feTurbulence', { type: 'fractalNoise', baseFrequency: 0.9, numOctaves: 2, seed: scene.id.length * 7, result: 'n' }),
+  filt.append(el('feTurbulence', { type: 'fractalNoise', baseFrequency: 0.9, numOctaves: 2, seed: [...scene.id].reduce((a, c) => a + c.charCodeAt(0), 0) % 97, result: 'n' }),
     el('feDisplacementMap', { in: 'SourceGraphic', in2: 'n', scale: hazy ? 3 : 0, xChannelSelector: 'R', yChannelSelector: 'G', result: 'd' }),
     el('feGaussianBlur', { in: 'd', stdDeviation: hazy ? 1.1 : 0 }));
   defs.append(filt);
   svg.append(defs, el('rect', { x: 0, y: 0, width: 400, height: 260, class: 'scene-bg' }));
   const layer = el('g', { filter: `url(#${fid})`, class: 'ink' });
+  const art = scene.flip ? el('g', { transform: 'translate(400,0) scale(-1,1)' }) : layer;
+  if (art !== layer) layer.append(art);
   for (const [name, ...args] of scene.parts) {
-    if (name === 'path') { layer.append(path(args[0], { class: 'fill-light' })); continue; }
+    if (name === 'path') { art.append(path(args[0], { class: 'fill-light' })); continue; }
     const fn = P[name];
-    if (fn) layer.append(fn(...args));
+    if (fn) art.append(fn(...args));
   }
   svg.append(layer);
   if (hazy) svg.append(el('rect', { x: 0, y: 0, width: 400, height: 260, class: 'scene-fog' }));

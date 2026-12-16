@@ -37,7 +37,7 @@ async function step(name, fn) {
 const go = async (hash) => { await page.goto(`${base}/#${hash}`); await page.waitForSelector('main h1'); };
 const shot = (n) => page.screenshot({ path: path.join(shots, `${n}.png`), fullPage: false });
 
-await step('dashboard renders', async () => { await go('/'); await page.getByText('Jai Hind').waitFor(); await shot('01-dashboard'); });
+await step('dashboard renders', async () => { await go('/'); await page.getByText('Jai Hind').waitFor(); await page.getByText('Word of the day').waitFor(); await shot('01-dashboard'); });
 await step('settings: save profile', async () => {
   await go('/settings');
   await page.fill('#name', 'Arjun');
