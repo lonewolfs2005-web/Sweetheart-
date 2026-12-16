@@ -78,7 +78,8 @@ applyTheme(store.get().settings.theme);
 window.addEventListener('hashchange', render);
 render();
 
-if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+// The Android app already ships every file locally, so it needs no service worker.
+if ('serviceWorker' in navigator && location.protocol !== 'file:' && !window.Capacitor) {
   navigator.serviceWorker.register('/sw.js').catch(() => {});
 }
 

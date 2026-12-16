@@ -53,3 +53,12 @@ Apple rejects thin website wrappers (Guideline 4.2). Ship iOS as a home-screen P
 - [ ] Support email in the listing
 - [ ] Screenshots, feature graphic (1024×500), 512×512 icon (`public/icons/icon-512.png`)
 - [ ] Closed test completed, crash-free sessions > 99%
+
+## Direct APK (sideload)
+
+`.github/workflows/android.yml` wraps `public/` in a Capacitor Android app (`android/`, `capacitor.config.json`) and builds an APK on every push. The APK is published as the GitHub release **`app-latest`**. Open `https://github.com/lonewolfs2005-web/Sweetheart-/releases/tag/app-latest` on the phone, download `CommissionPrep.apk` and install it. Android asks once to allow installs from the browser.
+
+- The APK is signed with a fixed debug key (`android/app/debug.keystore`), so every new build installs as an update and keeps the user's data. **Never use that key for Play Store builds.** Create a private upload key, store it in GitHub secrets and build `bundleRelease` (AAB) for Play.
+- Local build: `npm run android:build` (needs JDK 21 and the Android SDK).
+- Icons and splash screens: replace the files in `assets/`, then run `npx @capacitor/assets generate --android`.
+- In the app, the AI coach and cloud backup need a hosted server. Everything else works offline.

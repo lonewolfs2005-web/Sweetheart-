@@ -5,3 +5,6 @@ docs
 scripts
 .git
 *.zip
+android
+assets
+capacitor.config.json
