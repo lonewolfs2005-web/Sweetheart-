@@ -1,0 +1,19 @@
+{
+  "name": "commissionprep",
+  "version": "1.1.0",
+  "description": "CDS, AFCAT, SSB/AFSB and fitness preparation app (offline-first PWA + Node backend).",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "LOG_LEVEL=debug node --watch server/index.js",
+    "test": "node --test test/*.test.js",
+    "test:e2e": "node test/e2e/smoke.mjs",
+    "icons": "node scripts/make-icons.mjs"
+  },
+  "optionalDependencies": {
+    "@anthropic-ai/sdk": "^1.21.0"
+  },
+  "license": "UNLICENSED"
+}
