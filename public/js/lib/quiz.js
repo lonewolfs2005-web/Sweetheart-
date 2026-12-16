@@ -2,12 +2,33 @@
 // spaced-repetition "mistake notebook". Pure functions — no DOM — so they are
 // unit-tested in Node.
 import english from '../data/questions-english.js';
+import english2 from '../data/questions-english-2.js';
 import { GK, MILITARY } from '../data/questions-gk.js';
+import gk2 from '../data/questions-gk-2.js';
+import { currentAffairsQuestions } from '../data/current-affairs.js';
 import { generate, rng } from './generators.js';
 import { generateFigures } from './figures.js';
 
-export const STATIC_BANK = [...english, ...GK, ...MILITARY];
-export const SUBJECTS = ['English', 'General Knowledge', 'Military Aptitude', 'Elementary Mathematics', 'Reasoning', 'Non-verbal Reasoning'];
+const hashStr = (str) => [...str].reduce((a, c) => (Math.imul(a, 31) + c.charCodeAt(0)) >>> 0, 7);
+
+// Option order is shuffled once per question (deterministically, by id) so
+// the correct answer is spread evenly over A–D. Questions whose options are
+// positional (error spotting A/B/C/D, "No improvement", "None of these") keep
+// their order.
+const POSITIONAL = /^(no improvement|no error|none of (the above|these)|all of (the above|these)|both|neither)/i;
+export function balanceOptions(q) {
+  if (q.options.join('|') === 'A|B|C|D' || q.options.some((o) => POSITIONAL.test(o))) return q;
+  const r = rng(hashStr(q.id));
+  const perm = [0, 1, 2, 3];
+  for (let i = 3; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [perm[i], perm[j]] = [perm[j], perm[i]]; }
+  return { ...q, options: perm.map((i) => q.options[i]), a: perm.indexOf(q.a) };
+}
+
+// Questions without an explicit level are treated as medium (2).
+export const STATIC_BANK = [...english, ...english2, ...GK, ...gk2, ...MILITARY, ...currentAffairsQuestions()]
+  .map((q) => balanceOptions(q.level ? q : { ...q, level: 2 }));
+export const SUBJECTS = ['English', 'General Knowledge', 'Current Affairs', 'Military Aptitude', 'Elementary Mathematics', 'Reasoning', 'Non-verbal Reasoning'];
+export const LEVELS = { 1: 'Easy', 2: 'Medium', 3: 'Hard' };
 
 export const MARKING = {
   cds: { correct: 1, wrong: -1 / 3, label: '+1, −⅓ (scaled to paper marks)' },
@@ -30,13 +51,13 @@ export function staticTopics(subject) {
 
 // Build a practice set. Static subjects sample from the bank; maths and
 // reasoning are generated fresh. Weak topics (from history) are weighted up.
-export function buildPractice({ subject, topic = null, count = 10, seed = Date.now(), weakTopics = [] }) {
+export function buildPractice({ subject, topic = null, count = 10, seed = Date.now(), weakTopics = [], level = null }) {
   const r = rng(seed);
   if (subject === 'Non-verbal Reasoning') return generateFigures(count, seed, topic || null);
   if (subject === 'Elementary Mathematics' || subject === 'Reasoning') {
     return generate(subject, count, seed, topic || null);
   }
-  let pool = STATIC_BANK.filter((q) => q.subject === subject && (!topic || q.topic === topic));
+  let pool = STATIC_BANK.filter((q) => q.subject === subject && (!topic || q.topic === topic) && (!level || q.level === Number(level)));
   if (weakTopics.length && !topic) {
     const weak = pool.filter((q) => weakTopics.includes(q.topic));
     pool = [...weak, ...pool]; // duplicates raise the odds; de-duplicated below
@@ -52,12 +73,14 @@ export function buildPractice({ subject, topic = null, count = 10, seed = Date.n
   return picked;
 }
 
-// Full-length mock blueprints. CDS English/GK sizes are capped by the size of
-// the original static bank; the UI says so.
+// Mock blueprints. The numbered series (e.g. "cds-english-3") are full-length
+// papers with a fixed seed, so "Mock 3" is the same paper every time and can be
+// re-attempted and compared. Questions can repeat across mocks in the same
+// series because the English/GK bank is finite.
 export const MOCKS = {
   'cds-maths': { exam: 'cds', title: 'CDS Elementary Maths — full mock', minutes: 120, marksPerPaper: 100, parts: [{ subject: 'Elementary Mathematics', count: 100 }] },
-  'cds-english': { exam: 'cds', title: 'CDS English — sectional mock', minutes: 60, marksPerPaper: 100, parts: [{ subject: 'English', count: 50 }] },
-  'cds-gk': { exam: 'cds', title: 'CDS General Knowledge — sectional mock', minutes: 60, marksPerPaper: 100, parts: [{ subject: 'General Knowledge', count: 60 }] },
+  'cds-english': { exam: 'cds', title: 'CDS English — full mock', minutes: 120, marksPerPaper: 100, parts: [{ subject: 'English', count: 120 }] },
+  'cds-gk': { exam: 'cds', title: 'CDS General Knowledge — full mock', minutes: 120, marksPerPaper: 100, parts: [{ subject: 'General Knowledge', count: 108 }, { subject: 'Current Affairs', count: 12 }] },
   afcat: { exam: 'afcat', title: 'AFCAT — full mock (100 questions)', minutes: 120, parts: [
     { subject: 'General Knowledge', count: 20 }, { subject: 'Military Aptitude', count: 10 },
     { subject: 'English', count: 30 }, { subject: 'Elementary Mathematics', count: 15, label: 'Numerical Ability' },
@@ -66,14 +89,25 @@ export const MOCKS = {
   'oir-drill': { exam: 'practice', title: 'OIR drill (verbal + non-verbal)', minutes: 10, parts: [{ subject: 'Reasoning', count: 12 }, { subject: 'Non-verbal Reasoning', count: 8 }] },
 };
 
+export const SERIES = ['cds-english', 'cds-gk', 'cds-maths', 'afcat'];
+export const SERIES_SIZE = 10;
+const seedOf = (str) => [...str].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+
 export function buildMock(id, seed = Date.now()) {
-  const bp = MOCKS[id];
+  const m = /^(.+)-(\d+)$/.exec(id);
+  let bp = MOCKS[id];
+  let title;
+  if (!bp && m && SERIES.includes(m[1]) && Number(m[2]) >= 1 && Number(m[2]) <= SERIES_SIZE) {
+    bp = MOCKS[m[1]];
+    seed = seedOf(m[1]) * 100 + Number(m[2]);
+    title = `${bp.title.replace(/ — full mock.*$/, '').replace(/ — .*$/, '')} — Mock ${m[2]} of ${SERIES_SIZE}`;
+  }
   if (!bp) throw new Error(`Unknown mock ${id}`);
   const qs = [];
   bp.parts.forEach((p, i) => {
     qs.push(...buildPractice({ subject: p.subject, count: p.count, seed: seed + i * 7919 }));
   });
-  return { id, ...bp, questions: qs };
+  return { id, ...bp, ...(title ? { title } : {}), questions: qs };
 }
 
 // answers: array of chosen option index or null (skipped), aligned with questions.

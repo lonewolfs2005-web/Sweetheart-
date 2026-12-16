@@ -9,7 +9,7 @@ import { createLimiter } from './ratelimit.js';
 import { createCoach } from './coach.js';
 import { log } from './log.js';
 
-export const VERSION = '1.1.0';
+export const VERSION = '1.2.0';
 const MAX_BODY = 1_000_000; // 1 MB sync payload cap
 const KEY_RE = /^[0-9a-f]{64}$/;
 const COACH_KINDS = new Set(['interview', 'tat', 'wat', 'srt', 'sd', 'lecturette']);
@@ -24,7 +24,7 @@ const SECURITY_HEADERS = {
   'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'no-referrer',
-  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()',
+  'Permissions-Policy': 'camera=(), microphone=(self), geolocation=(self), payment=()',
   'Cross-Origin-Opener-Policy': 'same-origin',
   'X-Frame-Options': 'DENY',
 };

@@ -14,6 +14,7 @@ export const EXERCISES = {
   plank: { name: 'Plank hold', unit: 'sec' },
   rope: { name: 'Rope climb', unit: 'm' },
   steps: { name: 'Daily steps', unit: 'steps' },
+  rundist: { name: 'Run distance (GPS tracker)', unit: 'km' },
 };
 
 export const STANDARDS = {

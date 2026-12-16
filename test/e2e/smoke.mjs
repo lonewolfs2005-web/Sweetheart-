@@ -65,6 +65,51 @@ await step('papers archive lists 40 papers', async () => {
   await page.getByText('Best 72/').first().waitFor();
   await shot('03-papers');
 });
+await step('official paper: answer sheet scores against a pasted key', async () => {
+  await go('/papers?exam=cds');
+  const n = await page.getByRole('link', { name: 'Answer sheet' }).count();
+  if (n !== 60) throw new Error(`expected 60 answer-sheet links (20 sittings × 3 papers), got ${n}`);
+  await go('/papers/omr?id=cds-2024-II&p=maths');
+  const bubbles = await page.locator('.omr .bubble').count();
+  if (bubbles !== 400) throw new Error(`expected 100×4 bubbles, got ${bubbles}`);
+  await page.getByRole('button', { name: 'Question 1 option a' }).click();
+  await page.getByRole('button', { name: 'Question 2 option b' }).click();
+  await page.getByRole('button', { name: 'Question 3 option c' }).click();
+  await shot('03b-omr');
+  await page.locator('textarea').fill('A'.repeat(50) + 'B'.repeat(50));
+  await page.getByRole('button', { name: 'Score my sheet' }).click();
+  await page.getByText(/Score: 0\.33 \/ 100/).waitFor(); // 1 right (+1), 2 wrong (−2 × ⅓)
+  await page.locator('.stand-row').first().waitFor();
+});
+await step('cut-offs page: official table and calculator', async () => {
+  await go('/cutoffs');
+  const rows = await page.locator('table tbody tr').count();
+  if (rows < 14) throw new Error(`expected ≥14 cut-off rows, got ${rows}`);
+  await page.fill('#co-english', '60'); await page.fill('#co-gk', '45'); await page.fill('#co-maths', '50');
+  await page.getByText(/IMA \(Army\)/).first().waitFor();
+  await shot('03c-cutoffs');
+});
+await step('current affairs packs + quiz', async () => {
+  await go('/current');
+  await page.getByText('November 2026').waitFor();
+  await page.getByRole('link', { name: /^Quiz/ }).first().click();
+  await page.locator('.opt').first().waitFor();
+});
+await step('planner: dated plan and adaptive tasks', async () => {
+  await go('/planner');
+  await page.locator('.tasks li').first().waitFor();
+  const weeks = await page.locator('table tbody tr').count();
+  if (weeks < 1) throw new Error('no weeks in plan');
+  await page.locator('.tasks input[type=checkbox]').first().check();
+  await page.getByText(/1\/\d+ done/).waitFor();
+  await shot('03d-planner');
+});
+await step('mock series: fixed full-length paper opens', async () => {
+  await go('/practice');
+  await page.locator('a.series-cell').first().click();
+  await page.getByText(/Mock 1 of 10/).waitFor();
+  await page.getByText(/Question 1 of 120/).waitFor();
+});
 await step('practice: 5-question English quiz with instant feedback', async () => {
   await go('/practice/run?subject=English&count=5');
   for (let i = 0; i < 5; i++) {
@@ -131,6 +176,8 @@ await step('PPDT: observe → write → review', async () => {
   await go('/ssb/ppdt');
   await page.getByRole('button', { name: 'Start' }).click();
   await page.getByText(/observe/).waitFor();
+  await page.locator('svg.scene').first().waitFor();
+  await shot('11b-ppdt-picture');
   await page.waitForSelector('textarea', { timeout: 40000 });
   await page.fill('textarea', 'Ravi, 22, saw a damaged bridge. He organised villagers, collected ropes and built a temporary crossing, and informed authorities. Children reached school safely.');
   await page.getByRole('button', { name: 'Done →' }).click();
@@ -163,6 +210,30 @@ await step('fitness: log run + chart + plan', async () => {
   await page.locator('svg.chart-svg').waitFor();
   await page.getByText('Week 1 (Base)').first().waitFor({ state: 'attached' });
   await shot('09-fitness');
+});
+await step('speak-aloud: typed transcript is analysed', async () => {
+  await go('/ssb/speak');
+  await page.locator('textarea').fill('Um when I was in college I organised a blood donation camp. As a result we collected 120 units and I learnt to plan.');
+  // No microphone in the test browser: start and stop just times the answer.
+  await page.getByRole('button', { name: 'Start speaking' }).click();
+  await page.waitForTimeout(1200);
+  await page.getByRole('button', { name: 'Stop' }).click();
+  await page.getByText(/Delivery score/).waitFor();
+  await shot('12b-speak');
+});
+await step('360 SD: save self + friend and compare', async () => {
+  await go('/ssb/sd360');
+  await page.locator('select[aria-label="Rating for Leads and influences others"]').selectOption('5');
+  await page.getByRole('button', { name: 'Save reply' }).click();
+  await page.locator('#sd-role').selectOption('friend');
+  await page.locator('select[aria-label="Rating for Leads and influences others"]').selectOption('3');
+  await page.getByRole('button', { name: 'Save reply' }).click();
+  await page.getByText('blind spot').first().waitFor();
+});
+await step('GPS run tracker renders', async () => {
+  await go('/fitness/run');
+  await page.getByRole('button', { name: '2.4 km test' }).click();
+  await page.getByText(/target/).first().waitFor();
 });
 await step('offline: service worker serves the app without network', async () => {
   await go('/');

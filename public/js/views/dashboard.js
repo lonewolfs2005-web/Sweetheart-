@@ -1,4 +1,5 @@
-import { h, card, stat, pageTitle, link } from '../lib/ui.js';
+import { h, card, stat, pageTitle, link, today } from '../lib/ui.js';
+import { buildPlan } from '../lib/planner.js';
 import { streak, daysUntil } from '../lib/store.js';
 import { weakTopics, dueMistakes } from '../lib/quiz.js';
 
@@ -50,12 +51,18 @@ export default function dashboard({ store }) {
         stat('Workouts logged', String(s.fitness.logs.length)),
       ),
     ),
-    card(h('h2', {}, "Today's task"), h('p', {}, tip)),
+    plannerCard(s),
+    card(h('h2', {}, 'Tip of the day'), h('p', {}, tip)),
     h('div', { class: 'grid' },
-      tile('#/practice', 'Practice & mocks', 'Topic-wise practice, full-length CDS/AFCAT mocks with real marking.'),
-      tile('#/papers', 'Previous papers (10 yrs)', 'Year-wise archive, official sources, and your scores.'),
+      tile('#/planner', 'Study planner', 'Your week-by-week plan to the exam and today\'s adaptive tasks.'),
+      tile('#/practice', 'Practice & mock series', '500+ question bank, unlimited maths/reasoning, 40 fixed full-length mocks.'),
+      tile('#/papers', 'Official UPSC papers', 'Every CDS paper 2017–2026 from UPSC, with an exam-style answer sheet.'),
+      tile('#/cutoffs', 'Cut-offs & where you stand', 'Official CDS cut-offs 2018–2025 against your scores.'),
+      tile('#/current', 'Current affairs', 'Monthly defence & national packs with sources and quizzes.'),
       tile('#/ssb', 'SSB & AFSB', '5-day procedure, OLQs, OIR, PPDT, TAT, WAT, SRT, SD, GTO, interview.'),
       tile('#/fitness', 'Fitness tracker', 'Log runs and reps, track standards, 12-week plan.'),
+      tile('#/fitness/run', 'GPS run tracker', 'Time your 1.6 / 2.4 km with GPS; weekly distance targets.'),
+      tile('#/ssb/speak', 'Speak-aloud practice', 'Answer interview questions out loud; get pace and filler-word feedback.'),
       tile('#/practice/review', `Mistake notebook${due ? ` (${due} due)` : ''}`, 'Spaced repetition of the questions you got wrong.'),
       tile('#/coach', 'AI coach', 'Feedback on your WAT, SRT, TAT stories and interview answers.'),
     ),
@@ -65,6 +72,14 @@ export default function dashboard({ store }) {
         link('Practise', `#/practice/run?subject=${encodeURIComponent(w.subject)}&topic=${encodeURIComponent(w.topic)}&count=10`)))),
     ) : null,
   );
+}
+
+function plannerCard(s) {
+  const plan = buildPlan({ examDate: s.profile.examDate, hours: s.planner.hours, days: s.planner.days, target: s.profile.target, weakSubjects: s.planner.weak, weakTopics: weakTopics(s.attempts, 3), due: dueMistakes(s.mistakes).length });
+  const d = today();
+  const done = plan.tasks.filter((_, i) => s.planner.done[`${d}:${i}`]).length;
+  return card(h('div', { class: 'spread' }, h('h2', {}, `Today's plan · ${done}/${plan.tasks.length}`), link('Open planner', '#/planner', 'btn small')),
+    h('ul', { class: 'tasks compact' }, plan.tasks.slice(0, 4).map((t, i) => h('li', { class: s.planner.done[`${d}:${i}`] ? 'done' : '' }, h('a', { href: t.href }, t.label), h('span', { class: 'pill' }, `${t.minutes} min`)))));
 }
 
 function tile(href, title, body) {

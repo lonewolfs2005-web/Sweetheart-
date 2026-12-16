@@ -1,6 +1,6 @@
 // Service worker: precaches the whole app so it works fully offline.
 // Bump VERSION on every release (test/sw.test.js checks the asset list).
-const VERSION = 'cp-v1.1.0';
+const VERSION = 'cp-v1.2.0';
 const ASSETS = [
   '/',
   '/index.html',
@@ -32,6 +32,7 @@ const ASSETS = [
   '/js/views/practice.js',
   '/js/views/settings.js',
   '/js/views/ssb.js',
+  '/js/data/current-affairs.js', '/js/data/official.js', '/js/data/questions-english-2.js', '/js/data/questions-gk-2.js', '/js/lib/gps.js', '/js/lib/native.js', '/js/lib/planner.js', '/js/lib/scenes.js', '/js/lib/sd360.js', '/js/lib/speech-analysis.js', '/js/views/current.js', '/js/views/cutoffs.js', '/js/views/omr.js', '/js/views/planner.js', '/js/views/run.js',
 ];
 
 self.addEventListener('install', (e) => {

@@ -2,6 +2,10 @@ import { h, card, pageTitle, list, btn, link, details, countdown, toast, fmtDate
 import { OLQS, SSB_PROCEDURE, AFSB, GUIDES, WAT_WORDS, WAT_EXAMPLES, SRT_SITUATIONS, PICTURE_PROMPTS, INTERVIEW_QUESTIONS, LECTURETTE_TOPICS, GD_TOPICS, DOCUMENTS, PACKING, MEDICAL_BASICS } from '../data/ssb.js';
 import { watFeedback, srtFeedback, storyFeedback, sdFeedback } from '../lib/feedback.js';
 import { uid } from '../lib/store.js';
+import { SCENES, renderScene } from '../lib/scenes.js';
+import { analyseSpeech, SPEAK_KINDS } from '../lib/speech-analysis.js';
+import { startDictation, speechSupported } from '../lib/native.js';
+import { SD_TRAITS, SD_ROLES, compare360, questionnaireText } from '../lib/sd360.js';
 
 const sample = (arr, n) => arr.slice().sort(() => Math.random() - 0.5).slice(0, n);
 const back = () => h('p', {}, link('← SSB & AFSB', '#/ssb'));
@@ -29,6 +33,8 @@ function index({ store }) {
       t('#/ssb/sd', 'Self Description', '15-minute timed SD with structure checks.'),
       t('#/ssb/gto', 'GTO: GD, GPE, lecturette', 'Topics, timers and a task guide.'),
       t('#/ssb/interview', 'Interview prep', 'Question bank by category. Write and save your answers.'),
+      t('#/ssb/speak', 'Speak-aloud practice', `Answer out loud; get pace, filler-word and structure feedback. ${store.get().speak.length} session(s).`),
+      t('#/ssb/sd360', '360° Self Description', 'Ask parents, teachers and friends what they think of you; compare with your own view.'),
       t('#/coach', 'AI coach', 'Get feedback on any answer you have written.'),
     ),
     card(h('h2', {}, 'How to use this section'), list([
@@ -143,6 +149,9 @@ const TOOLS = {
       ]), h('p', { class: 'small muted' }, 'Rules are explained by the GTO before each task. Always follow that briefing over any guide.')));
   },
 
+  speak: (ctx) => speakTool(ctx),
+  sd360: (ctx) => sd360Tool(ctx),
+
   interview: ({ store }) => {
     const saved = store.get().ssb.interview;
     return h('div', {}, back(), pageTitle('Interview preparation', 'Write your answers. Short, honest and specific beats long and memorised. Answers save as you type.'),
@@ -228,11 +237,16 @@ function timedSeries({ store, onLeave }, cfg) {
   return root;
 }
 
-// TAT / PPDT: text prompt shown for "observe" seconds, then a writing window.
+// TAT / PPDT: a hazy picture shown for "observe" seconds, then a writing
+// window without the picture (as in the real test). Drawn scenes first, then
+// text prompts if more pictures are needed.
 function storyTest({ store, onLeave }, cfg) {
   const root = h('div', {});
-  const prompts = sample(PICTURE_PROMPTS, cfg.blankLast ? cfg.count - 1 : cfg.count);
-  if (cfg.blankLast) prompts.push('BLANK SLIDE: write a story of your own choice, usually about your own positive goal.');
+  const n = cfg.blankLast ? cfg.count - 1 : cfg.count;
+  const scenes = sample(SCENES, Math.min(n, SCENES.length)).map((sc) => ({ scene: sc, text: sc.alt }));
+  const extra = sample(PICTURE_PROMPTS, Math.max(0, n - scenes.length)).map((t) => ({ scene: null, text: t }));
+  const prompts = [...scenes, ...extra];
+  if (cfg.blankLast) prompts.push({ scene: null, blank: true, text: 'BLANK SLIDE: write a story of your own choice, usually about your own positive goal.' });
   const stories = [];
   let i = 0, t = null;
   onLeave(() => t?.stop());
@@ -241,7 +255,10 @@ function storyTest({ store, onLeave }, cfg) {
   const observe = () => {
     const p = prompts[i];
     root.replaceChildren(...kids(h('div', { class: 'quiz-top' }, h('strong', {}, `${cfg.title} ${i + 1}/${prompts.length}: observe`), timerEl),
-      card(h('p', { class: 'small muted' }, 'The real test shows a hazy picture. Here, visualise this scene:'), h('p', { class: 'q-text' }, p))));
+      card(p.scene ? renderScene(p.scene, { label: `Picture ${i + 1}: hazy sketch` })
+        : p.blank ? h('div', { class: 'scene blank', role: 'img', 'aria-label': 'Blank slide' })
+          : h('div', {}, h('p', { class: 'small muted' }, 'Visualise this scene:'), h('p', { class: 'q-text' }, p.text)),
+      p.scene ? h('p', { class: 'small muted' }, 'Note the number of people, their likely age, sex and mood, and what may have happened before.') : null)));
     t = countdown(timerEl, cfg.observe, write);
   };
   const write = () => {
@@ -249,12 +266,12 @@ function storyTest({ store, onLeave }, cfg) {
     const chars = cfg.characters ? h('input', { 'aria-label': 'Characters', placeholder: 'Characters, e.g. M/25/positive, F/22/neutral', maxlength: 200 }) : null;
     const save = () => {
       t?.stop();
-      stories.push({ prompt: prompts[i], characters: chars?.value || '', text: ta.value.trim() });
+      stories.push({ prompt: prompts[i].text, sceneId: prompts[i].scene?.id || null, characters: chars?.value || '', text: ta.value.trim() });
       i++;
       if (i < prompts.length) observe(); else finish();
     };
     root.replaceChildren(...kids(h('div', { class: 'quiz-top' }, h('strong', {}, `${cfg.title} ${i + 1}/${prompts.length}: write`), timerEl),
-      card(h('p', { class: 'small muted' }, prompts[i]), chars, ta, h('div', { class: 'row', style: { marginTop: '.5rem' } }, btn('Done →', save, 'primary small')))));
+      card(h('p', { class: 'small muted' }, prompts[i].scene ? 'Write the story of the picture you just saw.' : prompts[i].text), chars, ta, h('div', { class: 'row', style: { marginTop: '.5rem' } }, btn('Done →', save, 'primary small')))));
     ta.focus();
     t = countdown(timerEl, cfg.write, save);
   };
@@ -262,14 +279,126 @@ function storyTest({ store, onLeave }, cfg) {
     const scored = stories.map((s) => ({ ...s, fb: storyFeedback(s.text) }));
     store.update((st) => { st.ssb.tat.push({ id: uid(), date: new Date().toISOString(), kind: cfg.title, total: scored.length, attempted: scored.filter((x) => x.text).length, avg: Math.round((scored.reduce((n, x) => n + x.fb.score, 0) / scored.length) * 100) / 100, stories: scored.map(({ prompt, characters, text }) => ({ prompt, characters, text })) }); st.ssb.tat = st.ssb.tat.slice(-30); });
     root.replaceChildren(...kids(back(), pageTitle(`${cfg.title}: review`),
-      scored.map((s, k) => card(h('h2', {}, `Story ${k + 1}`), h('p', { class: 'small muted' }, s.prompt), s.characters ? h('p', {}, `Characters: ${s.characters}`) : null, h('p', { style: { whiteSpace: 'pre-wrap' } }, s.text || '(blank)'), list(s.fb.notes), s.fb.olqs.length ? h('p', { class: 'small' }, `OLQs shown: ${s.fb.olqs.join(', ')}`) : null)),
-      cfg.title === 'PPDT' ? card(h('h2', {}, 'Next: narration'), h('p', {}, 'Say your story aloud in 1 minute with a timer. Then practise defending it calmly in a group discussion.')) : null,
+      scored.map((s, k) => card(h('h2', {}, `Story ${k + 1}`), s.sceneId ? renderScene(SCENES.find((x) => x.id === s.sceneId), { hazy: false, label: s.prompt }) : null, h('p', { class: 'small muted' }, s.sceneId ? `What the sketch shows: ${s.prompt}` : s.prompt), s.characters ? h('p', {}, `Characters: ${s.characters}`) : null, h('p', { style: { whiteSpace: 'pre-wrap' } }, s.text || '(blank)'), list(s.fb.notes), s.fb.olqs.length ? h('p', { class: 'small' }, `OLQs shown: ${s.fb.olqs.join(', ')}`) : null)),
+      cfg.title === 'PPDT' ? card(h('h2', {}, 'Next: narration'), h('p', {}, 'Say your story aloud in 1 minute. The speak-aloud tool times you and checks pace and filler words.'), link('Narrate aloud →', '#/ssb/speak?kind=narration', 'btn small')) : null,
       h('div', { class: 'row' }, link('Try again', `#/ssb/${cfg.title.toLowerCase()}?r=${Date.now()}`, 'btn primary'), link('AI coach on a story', '#/coach?kind=tat', 'btn'))));
   };
 
   root.append(back(), pageTitle(cfg.title === 'PPDT' ? 'PPDT practice' : 'TAT practice', cfg.title === 'PPDT' ? GUIDES.ppdt.body.join(' ') : GUIDES.tat.body.join(' ')),
     card(h('p', {}, `${prompts.length} picture(s): ${cfg.observe} s to observe, ${cfg.write / 60} min to write each.`), btn('Start', observe, 'primary')));
   return root;
+}
+
+// ---------------------------------------------------------------- speak aloud
+function speakTool({ store, params, onLeave }) {
+  let kind = SPEAK_KINDS[params.kind] ? params.kind : 'interview';
+  const allQ = Object.values(INTERVIEW_QUESTIONS).flat();
+  const pick = () => (kind === 'interview' ? sample(allQ, 1)[0] : kind === 'lecturette' ? `Lecturette: ${sample(LECTURETTE_TOPICS, 1)[0]}` : 'Narrate your PPDT story (or the story of any picture you wrote recently).');
+  let prompt = pick();
+  let session = null, tick = null, started = 0, seconds = 0;
+  const root = h('div', {});
+  const live = h('textarea', { 'aria-label': 'Transcript (you can correct it after stopping)', rows: 7, placeholder: speechSupported() ? 'Your words appear here as you speak.' : 'Speech-to-text is not available here: speak aloud with the timer, then type the main points of what you said.' });
+  const timerEl = h('span', { class: 'timer' }, '0:00');
+  const promptEl = h('p', { class: 'q-text' }, prompt);
+  const result = h('div', {});
+  const kindRow = h('div', { class: 'row', role: 'group', 'aria-label': 'Type of practice' });
+  const drawKinds = () => kindRow.replaceChildren(...kids(...Object.entries(SPEAK_KINDS).map(([k, v]) => btn(v.label, () => { if (session || tick) return; kind = k; prompt = pick(); promptEl.textContent = prompt; drawKinds(); }, `small ${k === kind ? 'primary' : ''}`))));
+  drawKinds();
+  const startBtn = btn('Start speaking', () => (tick ? stop() : start()), 'primary');
+  const newBtn = btn('New question', () => { if (tick) return; prompt = pick(); promptEl.textContent = prompt; }, 'small');
+  const limit = () => SPEAK_KINDS[kind].seconds;
+
+  async function start() {
+    result.replaceChildren(); live.value = '';
+    started = Date.now(); seconds = 0;
+    tick = setInterval(() => {
+      seconds = (Date.now() - started) / 1000;
+      timerEl.textContent = `${fmtSec(seconds)} / ${fmtSec(limit())}`;
+      timerEl.classList.toggle('warn', seconds > limit() - 10);
+    }, 250);
+    startBtn.textContent = 'Stop';
+    if (speechSupported()) {
+      try { session = await startDictation((txt) => { live.value = txt; }); }
+      catch (e) { toast(e.message, 'bad'); session = null; }
+    }
+  }
+  async function stop() {
+    clearInterval(tick); tick = null;
+    seconds = (Date.now() - started) / 1000;
+    startBtn.textContent = 'Start speaking';
+    if (session) { const final = await session.stop(); if (final && final.length > live.value.length) live.value = final; session = null; }
+    analyse();
+  }
+  function analyse() {
+    const a = analyseSpeech(live.value, seconds, kind);
+    store.update((st) => { st.speak.push({ id: uid(), date: new Date().toISOString(), kind, prompt: prompt.slice(0, 300), transcript: live.value.slice(0, 4000), seconds: a.seconds, wpm: a.wpm, fillers: a.fillerTotal, score: a.score }); });
+    result.replaceChildren(...kids(card(
+      h('h2', {}, `Delivery score: ${a.score}/100`),
+      h('div', { class: 'stats' },
+        h('div', { class: 'stat' }, h('div', { class: 'stat-value' }, `${a.seconds}s`), h('div', { class: 'stat-label' }, 'Time')),
+        h('div', { class: 'stat' }, h('div', { class: 'stat-value' }, String(a.wpm)), h('div', { class: 'stat-label' }, 'Words / min')),
+        h('div', { class: 'stat' }, h('div', { class: 'stat-value' }, String(a.fillerTotal)), h('div', { class: 'stat-label' }, 'Filler words')),
+        h('div', { class: 'stat' }, h('div', { class: 'stat-value' }, `${a.structure.filter((x) => x.ok).length}/${a.structure.length}`), h('div', { class: 'stat-label' }, 'Structure parts'))),
+      list(a.notes),
+      a.olqs.length ? h('p', { class: 'small' }, `OLQ signals in your words: ${a.olqs.join(', ')}`) : null,
+      h('div', { class: 'row' }, btn('Re-analyse after editing the transcript', analyse, 'small'), link('Ask the AI coach', '#/coach?kind=interview', 'btn small')),
+    )));
+  }
+  onLeave(() => { clearInterval(tick); session?.stop(); });
+  const hist = store.get().speak.slice(-8).reverse();
+  root.append(back(), pageTitle('Speak-aloud practice', 'Answer out loud like the real interview, narration or lecturette. The app transcribes you and checks pace, filler words and structure.'),
+    card(kindRow, promptEl, h('div', { class: 'quiz-top' }, timerEl, h('div', { class: 'row' }, newBtn, startBtn)), live,
+      h('p', { class: 'small muted' }, 'Transcription runs on your phone\'s speech service (Android: Google speech; browser: Chrome). Check the transcript; you can correct it and re-analyse.')),
+    result,
+    hist.length ? card(h('h2', {}, 'Recent sessions'), list(hist.map((x) => `${fmtDate(x.date)}: ${SPEAK_KINDS[x.kind]?.label || x.kind}, ${x.seconds}s, ${x.wpm} wpm, ${x.fillers} fillers, score ${x.score}`))) : null,
+  );
+  return root;
+}
+const fmtSec = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+// ---------------------------------------------------------------- 360° SD
+function sd360Tool({ store, rerender }) {
+  const s = store.get();
+  const responses = s.sd360.responses;
+  const cmp = compare360(responses);
+  const role = h('select', { id: 'sd-role' }, SD_ROLES.map((r) => h('option', { value: r.id }, r.label)));
+  const name = h('input', { id: 'sd-name', maxlength: 40, placeholder: 'e.g. Father, Mrs Rao (maths teacher), Aman' });
+  const ratings = Object.fromEntries(SD_TRAITS.map((t) => [t.id, h('select', { 'aria-label': `Rating for ${t.label}` }, h('option', { value: '' }, '–'), [1, 2, 3, 4, 5].map((n) => h('option', { value: n }, String(n))))]));
+  const good = h('textarea', { rows: 2, maxlength: 600, placeholder: 'What they like about you (their words)' });
+  const improve = h('textarea', { rows: 2, maxlength: 600, placeholder: 'What they want you to improve (their words)' });
+  const add = () => {
+    const r = Object.fromEntries(Object.entries(ratings).map(([k, el]) => [k, el.value ? Number(el.value) : null]));
+    if (!Object.values(r).some((v) => v != null) && !good.value.trim()) { toast('Add at least one rating or comment.', 'bad'); return; }
+    store.update((st) => { st.sd360.responses.push({ id: uid(), date: new Date().toISOString(), role: role.value, name: name.value.slice(0, 40), ratings: r, good: good.value.slice(0, 600), improve: improve.value.slice(0, 600) }); });
+    toast('Saved'); rerender();
+  };
+  const copyQ = async () => {
+    const txt = questionnaireText(s.profile.name);
+    try {
+      if (navigator.share) await navigator.share({ title: 'Help me prepare for SSB', text: txt });
+      else { await navigator.clipboard.writeText(txt); toast('Questionnaire copied. Paste it into WhatsApp or SMS.'); }
+    } catch { try { await navigator.clipboard.writeText(txt); toast('Copied.'); } catch { toast('Could not copy; select the text below instead.', 'bad'); } }
+  };
+  return h('div', {}, back(),
+    pageTitle('360° Self Description', 'In the SD test you write what your parents, teachers and friends think of you. Ask them, record their answers here, and see where your own view differs.'),
+    card(h('h2', {}, '1. Send the questionnaire'),
+      h('p', {}, 'Send it to at least one parent, one teacher or boss, and two friends. Ask for honest answers, not compliments.'),
+      btn('Share / copy questionnaire', copyQ, 'primary'),
+      details('Show the questionnaire text', h('pre', { class: 'pre' }, questionnaireText(s.profile.name)))),
+    card(h('h2', {}, '2. Record each reply (include yourself as "Self")'),
+      h('div', { class: 'grid-2' }, h('div', {}, h('label', { for: 'sd-role' }, 'Who'), role), h('div', {}, h('label', { for: 'sd-name' }, 'Name (optional)'), name)),
+      h('div', { class: 'traits' }, SD_TRAITS.map((t) => h('label', { class: 'trait' }, h('span', {}, t.label), ratings[t.id]))),
+      good, improve,
+      h('div', { class: 'row', style: { marginTop: '.5rem' } }, btn('Save reply', add, 'primary small'))),
+    card(h('h2', {}, `3. Compare (${responses.length} repl${responses.length === 1 ? 'y' : 'ies'})`),
+      cmp.rows.length ? h('div', { class: 'scroll-x' }, h('table', { class: 'table small' },
+        h('thead', {}, h('tr', {}, h('th', {}, 'Quality'), h('th', { class: 'num' }, 'Self'), h('th', { class: 'num' }, 'Others'), h('th', {}, 'Gap'))),
+        h('tbody', {}, cmp.rows.map((r) => h('tr', {}, h('td', {}, r.label), h('td', { class: 'num' }, r.self ?? '–'), h('td', { class: 'num' }, r.others ?? '–'),
+          h('td', {}, r.flag ? h('span', { class: `pill ${r.flag === 'blind spot' ? 'bad' : 'good'}` }, r.flag) : '')))))) : h('p', { class: 'muted' }, 'No replies yet.'),
+      cmp.notes.length ? list(cmp.notes) : null,
+      responses.length ? details('All comments', list(responses.map((r) => `${SD_ROLES.find((x) => x.id === r.role)?.label || r.role}${r.name ? ` (${r.name})` : ''}: + ${r.good || '–'} / to improve: ${r.improve || '–'}`))) : null,
+      h('p', { class: 'small' }, link('Write your timed SD now →', '#/ssb/sd', 'btn small'))),
+  );
 }
 
 function tool(ctx) {

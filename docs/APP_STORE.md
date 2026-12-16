@@ -61,4 +61,5 @@ Apple rejects thin website wrappers (Guideline 4.2). Ship iOS as a home-screen P
 - The APK is signed with a fixed debug key (`android/app/debug.keystore`), so every new build installs as an update and keeps the user's data. **Never use that key for Play Store builds.** Create a private upload key, store it in GitHub secrets and build `bundleRelease` (AAB) for Play.
 - Local build: `npm run android:build` (needs JDK 21 and the Android SDK).
 - Icons and splash screens: replace the files in `assets/`, then run `npx @capacitor/assets generate --android`.
+- Permissions (v1.2): microphone (speak-aloud), fine/coarse location (GPS run, not required to install), notifications (reminders). Each is requested only when the user starts that feature. Declare them in the Play data-safety form: no data is collected or shared.
 - In the app, the AI coach and cloud backup need a hosted server. Everything else works offline.

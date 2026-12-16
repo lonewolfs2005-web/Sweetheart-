@@ -9,6 +9,11 @@ import ssb from './views/ssb.js';
 import fitness from './views/fitness.js';
 import coach from './views/coach.js';
 import settings from './views/settings.js';
+import omr from './views/omr.js';
+import cutoffs from './views/cutoffs.js';
+import current from './views/current.js';
+import planner from './views/planner.js';
+import run from './views/run.js';
 
 export const store = createStore();
 
@@ -19,6 +24,11 @@ const routes = [
   [/^\/exams$/, exams.index, 'exams'],
   [/^\/exams\/(cds|afcat)$/, exams.detail, 'exams'],
   [/^\/papers$/, papers, 'exams'],
+  [/^\/papers\/omr$/, omr, 'exams'],
+  [/^\/cutoffs$/, cutoffs, 'exams'],
+  [/^\/current$/, current, 'exams'],
+  [/^\/planner$/, planner, 'home'],
+  [/^\/fitness\/run$/, run, 'fitness'],
   [/^\/practice$/, practice.index, 'practice'],
   [/^\/practice\/run$/, practice.run, 'practice'],
   [/^\/practice\/review$/, practice.review, 'practice'],

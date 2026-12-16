@@ -1,17 +1,37 @@
 # Testing Report
 
-**Build:** 1.1.0 · **Date:** 16 Dec 2026 · **Environment:** Node 22.23, Chromium (Playwright), Linux
+**Build:** 1.2.0 · **Date:** 16 Dec 2026 · **Environment:** Node 22.23, Chromium (Playwright), Linux
 
 ## Summary
 
 | Suite | Command | Result |
 |---|---|---|
-| Unit, content & API tests | `npm test` | **36 / 36 passed** |
-| End-to-end browser smoke test (mobile 390×844 + desktop) | `npm run test:e2e` | **18 / 18 steps passed, 0 JavaScript errors** |
+| Unit, content & API tests | `npm test` | **49 / 49 passed** |
+| End-to-end browser smoke test (mobile 390×844 + desktop) | `npm run test:e2e` | **26 / 26 steps passed, 0 JavaScript errors** |
 
 | Lighthouse 12 (mobile, local server) | `npx lighthouse http://127.0.0.1:8080/` | **Performance 99 · Accessibility 100 · Best practices 100 · SEO 100** (FCP 1.2 s, LCP 1.9 s, TBT 10 ms, CLS 0) |
 
 Both suites run in CI on every push (`.github/workflows/ci.yml`), along with a Docker build.
+
+## 0. v1.2 features (`test/v12.test.js`, 13 tests)
+
+- Official papers: 20 CDS sittings, 60 distinct https links on upsc.gov.in. The links were spot-checked and return `200 application/pdf`.
+- Cut-offs: every value is within its maximum. AFA is the highest written cut-off in every sitting, and final ≥ written.
+- Answer-key parser (numbered or plain letters, dropped questions) and OMR scoring (−⅓) are checked against hand-computed values.
+- "Where you stand" projects missing papers and enforces the 20% per-paper minimum.
+- Question bank: ≥ 500 questions, unique ids, distinct options, levels 1–3. **Answer positions are balanced** (no letter above 30%).
+- Every current-affairs item has an https source. The mock series is stable per mock number and full length.
+- Planner phases, GPS (haversine, rejects noisy fixes, km splits, +10% target), speech analysis (fillers, wpm, structure), 360° SD comparison, scene primitives.
+
+### Defects found and fixed during v1.2 testing
+
+| Defect | Fix |
+|---|---|
+| The new hand-written questions had a heavy answer-position bias (B correct in 57% of them), so guessing "B" would have scored well | `balanceOptions()` deterministically shuffles options per question id. Positional sets ("No improvement", "All of these") are left alone. Positions are now 118/139/123/128. |
+| Four English items had arguably two correct answers (en-291, 304, 362, 364) | Rewritten |
+| GK facts: "third-highest peak", OTA location, Ghadar HQ | Corrected; an unverifiable athlete ranking was removed |
+| Browser speech recognition could hang if the engine never started | 5 s start timeout with a clear error; the typed-transcript fallback always works |
+| E2E expectation for OMR scoring was wrong (0.67 instead of 0.33) | Test fixed (1 right, 2 wrong × ⅓ = 0.33) |
 
 ## 1. Content integrity (`test/content.test.js`)
 

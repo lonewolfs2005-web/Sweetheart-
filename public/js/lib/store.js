@@ -17,7 +17,12 @@ export function defaultState() {
     syllabus: {},           // { 'cds|English|Topic': 'done' | 'doing' }
     fitness: { logs: [], body: [] },
     ssb: { wat: [], srt: [], tat: [], sd: null, interview: {}, olq: {} },
-    settings: { theme: 'auto', sync: { enabled: false, id: '', key: '' } },
+    omr: { drafts: {}, results: [] },          // official-paper answer sheets
+    planner: { hours: 3, weak: [], days: 6, done: {} },
+    sd360: { responses: [] },                  // what others say about you
+    speak: [],                                 // speak-aloud practice sessions
+    current: { done: {} },                     // current-affairs pack progress
+    settings: { theme: 'auto', sync: { enabled: false, id: '', key: '' }, reminders: { on: false, study: '19:00', run: '06:00' } },
     updatedAt: 0,
   };
 }
@@ -38,6 +43,9 @@ export function normalize(input) {
   out.version = SCHEMA_VERSION;
   out.attempts = out.attempts.slice(-MAX_ATTEMPTS);
   out.fitness.logs = (out.fitness.logs || []).slice(-MAX_LOGS);
+  out.omr.results = (out.omr.results || []).slice(-MAX_ATTEMPTS);
+  out.speak = out.speak.slice(-200);
+  out.sd360.responses = (out.sd360.responses || []).slice(-30);
   return out;
 }
 

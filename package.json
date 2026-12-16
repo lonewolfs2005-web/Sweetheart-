@@ -1,6 +1,6 @@
 {
   "name": "commissionprep",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "CDS, AFCAT, SSB/AFSB and fitness preparation app (offline-first PWA + Node backend).",
   "private": true,
   "type": "module",
@@ -21,8 +21,12 @@
   },
   "license": "UNLICENSED",
   "devDependencies": {
+    "@capacitor-community/keep-awake": "8.0.1",
+    "@capacitor-community/speech-recognition": "8.0.0",
     "@capacitor/android": "8.7.1",
     "@capacitor/cli": "8.7.1",
-    "@capacitor/core": "8.7.1"
+    "@capacitor/core": "8.7.1",
+    "@capacitor/geolocation": "8.2.6",
+    "@capacitor/local-notifications": "8.3.1"
   }
 }

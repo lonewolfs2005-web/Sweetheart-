@@ -1,5 +1,6 @@
 import { h, card, pageTitle, ext, btn, toast, fmtDate, link, kids } from '../lib/ui.js';
 import { buildPaperArchive, OFFICIAL_LINKS } from '../data/exams.js';
+import { CDS_OFFICIAL, CDS_PAPERS } from '../data/official.js';
 
 export default function papers({ store, params }) {
   const filter = params.exam || 'all';
@@ -21,8 +22,9 @@ export default function papers({ store, params }) {
     pageTitle('Previous year papers: last 10 years', `CDS I & II and AFCAT 1 & 2, 2017–2026. ${solved} paper(s) solved and logged.`),
     card(
       h('h2', {}, 'How this archive works'),
-      h('p', {}, 'For each paper, open the official source, solve it on paper under exam timing, then log your score here. You can attach a link to your own copy (a PDF in your Drive, for example) for one-tap access.'),
-      h('p', { class: 'notice' }, 'UPSC publishes official CDS question papers on its website. Official AFCAT papers are not released by the IAF; versions in circulation are memory-based reconstructions, so use them for practice and treat their keys with caution.'),
+      h('p', {}, 'Every CDS paper below opens the official UPSC PDF directly. Tap "Answer sheet" to attempt it under exam timing on an in-app OMR sheet, then score it against UPSC\'s official answer key with real −⅓ marking. Scores are logged here and feed the cut-off comparison.'),
+      h('p', { class: 'notice' }, 'Questions are not copied into the app: UPSC\'s copyright policy requires permission to reproduce its material, so the app links to the originals. Official AFCAT papers are not released by the IAF; versions in circulation are memory-based reconstructions, so use them for practice and treat their keys with caution.'),
+      h('p', {}, link('CDS cut-offs & where you stand →', '#/cutoffs', 'btn small')),
       h('div', { class: 'row' },
         ext('UPSC previous question papers', OFFICIAL_LINKS.upscPapers),
         ext('AFCAT portal (sample tests)', OFFICIAL_LINKS.afcatPortal),
@@ -73,13 +75,17 @@ function paperRow(p, mine, store, redraw) {
       h('div', {}, h('strong', {}, p.title), ' ',
         best ? h('span', { class: 'pill good' }, `Best ${best.score}/${best.max}`) : h('span', { class: 'pill' }, 'Not attempted')),
       h('div', { class: 'row' },
-        ext('Official source', p.source),
+        CDS_OFFICIAL[p.id] ? null : ext('Official source', p.source),
         mine.link ? ext('My copy', mine.link) : null,
         btn(mine.link ? 'Edit link' : 'Add my copy', linkInput, 'small'),
         btn('Log score', () => { form.hidden = !form.hidden; }, 'small'),
       ),
     ),
-    h('p', { class: 'small muted' }, p.papers.join(' · ')),
+    CDS_OFFICIAL[p.id]
+      ? h('div', { class: 'paper-links' }, Object.entries(CDS_PAPERS).map(([k, spec]) => h('div', { class: 'row small' },
+        h('span', { class: 'paper-name' }, spec.label), ext('Official PDF', CDS_OFFICIAL[p.id][k]), link('Answer sheet', `#/papers/omr?id=${p.id}&p=${k}`, 'btn small'))),
+      h('p', { class: 'small muted' }, `PDF sizes: ${CDS_OFFICIAL[p.id].sizes}`))
+      : h('p', { class: 'small muted' }, p.papers.join(' · ')),
     form,
     (mine.attempts || []).length ? h('ul', { class: 'small' }, mine.attempts.map((a) => h('li', {}, `${fmtDate(a.date)}: ${a.paper}: ${a.score}/${a.max}${a.note ? ` (${a.note})` : ''}`))) : null,
   );

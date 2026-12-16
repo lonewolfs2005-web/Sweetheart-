@@ -62,6 +62,13 @@ The product principle: **build the MVP, test with real aspirants, then expand** 
 | `js/lib/feedback.js` | Offline rule-based feedback for WAT/SRT/TAT/SD with OLQ signal detection |
 | `js/lib/sync.js` | Optional cloud backup (random ID + 256-bit key generated on device) |
 | `js/lib/ui.js` | DOM helper (text-only, so there is no XSS), timers, accessible SVG chart |
+| `js/data/official.js` | Official CDS paper URLs, cut-offs, academy maxima; `whereYouStand`, `parseKey`, `scoreOmr` |
+| `js/lib/planner.js` | Builds the week-by-week plan and today's tasks from exam date, hours, weak subjects and due mistakes |
+| `js/lib/native.js` | One wrapper over Capacitor plugins (speech, GPS, keep-awake, notifications) with web fallbacks |
+| `js/lib/gps.js` | Haversine distance, noisy-fix rejection, splits, pace, weekly target |
+| `js/lib/scenes.js` | Original PPDT/TAT pictures drawn as SVG from whitelisted primitives, with a haze filter |
+| `js/lib/speech-analysis.js` | Offline analysis of a spoken transcript (pace, fillers, hedges, structure, OLQ cues) |
+| `js/lib/sd360.js` | 360° self-description: questionnaire text and blind-spot comparison |
 | `js/views/*` | One file per section |
 
 ## 4. Server
