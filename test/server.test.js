@@ -39,6 +39,17 @@ test('static: index, security headers, cache headers', async () => {
   assert.equal(again.status, 304);
 });
 
+test('static: text assets are gzip-compressed and decode intact', async () => {
+  const r = await fetch(base + '/js/app.js', { headers: { 'Accept-Encoding': 'gzip' } });
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get('content-encoding'), 'gzip');
+  assert.match(r.headers.get('vary'), /Accept-Encoding/);
+  const body = await r.text(); // fetch decodes gzip transparently
+  assert.match(body, /export function applyTheme/);
+  const png = await fetch(base + '/icons/icon-192.png', { headers: { 'Accept-Encoding': 'gzip' } });
+  assert.equal(png.headers.get('content-encoding'), null);
+});
+
 test('static: path traversal is blocked', async () => {
   for (const p of ['/../package.json', '/%2e%2e/package.json', '/..%2fserver/app.js', '/%00']) {
     const r = await fetch(base + p);

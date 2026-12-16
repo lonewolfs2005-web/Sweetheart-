@@ -58,6 +58,7 @@ The product principle: **build the MVP, test with real aspirants, then expand** 
 | `js/lib/store.js` | State schema, `normalize()` (defensive merge for old or corrupted data), persistence, streak/countdown helpers |
 | `js/lib/quiz.js` | Question bank, practice/mock builders, marking schemes (CDS −⅓, AFCAT +3/−1), weak-topic analytics, Leitner spaced repetition |
 | `js/lib/generators.js` | Seeded RNG and 30+ maths and reasoning question generators |
+| `js/lib/figures.js` | Non-verbal reasoning: figures stored as data (shapes, rotation, mirror) and rendered to SVG with `createElementNS` from whitelisted fields only. Six generators: rotation series, count series, mirror image, water image, odd one out, analogy. Options always have distinct fingerprints. |
 | `js/lib/feedback.js` | Offline rule-based feedback for WAT/SRT/TAT/SD with OLQ signal detection |
 | `js/lib/sync.js` | Optional cloud backup (random ID + 256-bit key generated on device) |
 | `js/lib/ui.js` | DOM helper (text-only, so there is no XSS), timers, accessible SVG chart |

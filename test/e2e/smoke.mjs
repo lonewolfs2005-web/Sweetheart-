@@ -85,6 +85,19 @@ await step('practice: AFCAT mock builds 100 questions and submits', async () => 
   const txt = await page.locator('.stat-value').first().innerText();
   if (!/\/300$/.test(txt)) throw new Error(`unexpected max: ${txt}`);
 });
+await step('non-verbal: figure questions render with SVG options', async () => {
+  await go('/practice/run?subject=Non-verbal%20Reasoning&count=3');
+  await page.locator('.opt svg.fig').first().waitFor();
+  const n = await page.locator('.opt svg.fig').count();
+  if (n !== 4) throw new Error(`expected 4 option figures, got ${n}`);
+  await shot('04b-nonverbal');
+  await page.locator('.opt').first().click();
+  await page.locator('.explain').waitFor();
+  const text = await page.locator('main').innerText();
+  if (/\bnull\b|undefined/.test(text)) throw new Error('stray null/undefined text rendered');
+  const label = (await page.locator('.opt').first().innerText()).trim();
+  if (label !== 'A') throw new Error(`figure option label should be just "A", got "${label}"`);
+});
 await step('mistake notebook has entries', async () => {
   await go('/practice/review');
   await page.getByText(/question\(s\) in the notebook/).waitFor();

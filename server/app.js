@@ -3,12 +3,13 @@ import http from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { createReadStream } from 'node:fs';
 import path from 'node:path';
+import { createGzip } from 'node:zlib';
 import { createStorage, ID_RE } from './storage.js';
 import { createLimiter } from './ratelimit.js';
 import { createCoach } from './coach.js';
 import { log } from './log.js';
 
-export const VERSION = '1.0.0';
+export const VERSION = '1.1.0';
 const MAX_BODY = 1_000_000; // 1 MB sync payload cap
 const KEY_RE = /^[0-9a-f]{64}$/;
 const COACH_KINDS = new Set(['interview', 'tat', 'wat', 'srt', 'sd', 'lecturette']);
@@ -193,10 +194,15 @@ export async function createApp({ publicDir, dataDir, coach: coachOverride, trus
       // HTML and the service worker must revalidate; other assets are versioned by the SW cache.
       'Cache-Control': ext === '.html' || rel === '/sw.js' ? 'no-cache' : 'public, max-age=3600',
     };
-    if (req.headers['if-none-match'] === etag) { res.writeHead(304, { ...SECURITY_HEADERS, ETag: etag }); return res.end(); }
+    // Compress text assets when the client accepts gzip (Lighthouse: uses-text-compression).
+    const gzip = /^(text\/|application\/(javascript|json|manifest\+json)|image\/svg)/.test(headers['Content-Type']) && st.size > 1024 && /\bgzip\b/.test(req.headers['accept-encoding'] || '');
+    if (gzip) { delete headers['Content-Length']; headers['Content-Encoding'] = 'gzip'; }
+    headers.Vary = 'Accept-Encoding';
+    if (req.headers['if-none-match'] === etag) { res.writeHead(304, { ...SECURITY_HEADERS, ETag: etag, Vary: 'Accept-Encoding' }); return res.end(); }
     res.writeHead(200, { ...SECURITY_HEADERS, ...(hsts ? { 'Strict-Transport-Security': 'max-age=31536000; includeSubDomains' } : {}), ...headers });
     if (req.method === 'HEAD') return res.end();
-    createReadStream(full).pipe(res);
+    const stream = createReadStream(full);
+    (gzip ? stream.pipe(createGzip()) : stream).pipe(res);
   }
 
   const server = http.createServer(async (req, res) => {

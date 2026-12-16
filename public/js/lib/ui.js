@@ -124,3 +124,8 @@ export function lineChart(points, { unit = '', height = 180, label = 'Progress',
   wrap.append(details('Show as table', h('table', { class: 'table' }, h('thead', {}, h('tr', {}, h('th', {}, 'Date'), h('th', {}, `Value (${unit})`))), h('tbody', {}, points.map((p) => h('tr', {}, h('td', {}, p.x), h('td', {}, p.y)))))));
   return wrap;
 }
+
+// Node.replaceChildren() turns null into the text "null"; filter first.
+export function kids(...children) {
+  return children.flat(Infinity).filter((c) => c != null && c !== false);
+}

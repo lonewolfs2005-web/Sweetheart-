@@ -1,4 +1,4 @@
-import { h, card, pageTitle, list, btn, link, details, countdown, toast, fmtDate } from '../lib/ui.js';
+import { h, card, pageTitle, list, btn, link, details, countdown, toast, fmtDate, kids } from '../lib/ui.js';
 import { OLQS, SSB_PROCEDURE, AFSB, GUIDES, WAT_WORDS, WAT_EXAMPLES, SRT_SITUATIONS, PICTURE_PROMPTS, INTERVIEW_QUESTIONS, LECTURETTE_TOPICS, GD_TOPICS, DOCUMENTS, PACKING, MEDICAL_BASICS } from '../data/ssb.js';
 import { watFeedback, srtFeedback, storyFeedback, sdFeedback } from '../lib/feedback.js';
 import { uid } from '../lib/store.js';
@@ -103,7 +103,7 @@ const TOOLS = {
         const sec = Object.fromEntries(fields.map(([k]) => [k, areas[k].value.slice(0, 4000)]));
         store.update((s) => { s.ssb.sd = { ...sec, date: Date.now() }; });
         const fb = sdFeedback(sec);
-        out.replaceChildren(card(h('h2', {}, 'Feedback'), list(fb.notes), fb.olqs.length ? h('p', {}, 'OLQs visible: ', fb.olqs.join(', ')) : null, link('Get detailed AI feedback →', '#/coach?kind=sd')));
+        out.replaceChildren(...kids(card(h('h2', {}, 'Feedback'), list(fb.notes), fb.olqs.length ? h('p', {}, 'OLQs visible: ', fb.olqs.join(', ')) : null, link('Get detailed AI feedback →', '#/coach?kind=sd'))));
       }, 'primary')),
       out);
   },
@@ -115,14 +115,14 @@ const TOOLS = {
       const topics = sample(LECTURETTE_TOPICS, 4);
       const timerEl = h('span', { class: 'timer' }, '3:00');
       let t = null;
-      lect.replaceChildren(h('p', {}, 'Pick one topic: you have 3 minutes to prepare, then 3 minutes to speak.'), list(topics),
+      lect.replaceChildren(...kids(h('p', {}, 'Pick one topic: you have 3 minutes to prepare, then 3 minutes to speak.'), list(topics),
         h('div', { class: 'row' }, timerEl,
           btn('Prepare (3:00)', () => { t?.stop(); t = countdown(timerEl, 180, () => toast('Preparation over. Start speaking.')); }, 'small'),
           btn('Speak (3:00)', () => { t?.stop(); t = countdown(timerEl, 180, () => toast('Time. Conclude now.')); }, 'small primary'),
           btn('New topics', newLect, 'small')),
-        h('p', { class: 'small muted' }, 'Structure: introduction (30 s) → three points with facts or examples (2 min) → conclusion with your view (30 s).'));
+        h('p', { class: 'small muted' }, 'Structure: introduction (30 s) → three points with facts or examples (2 min) → conclusion with your view (30 s).')));
     };
-    const newGd = () => gd.replaceChildren(list(sample(GD_TOPICS, 2)), btn('New GD topics', newGd, 'small'));
+    const newGd = () => gd.replaceChildren(...kids(list(sample(GD_TOPICS, 2)), btn('New GD topics', newGd, 'small')));
     newLect(); newGd();
     return h('div', {}, back(), pageTitle('GTO tasks', 'Group Testing Officer series: group discussion, planning, outdoor tasks and lecturette.'),
       card(h('h2', {}, 'How to perform'), list(GUIDES.gto.body)),
@@ -188,7 +188,7 @@ function timedSeries({ store, onLeave }, cfg) {
   const show = () => {
     input.value = '';
     bar.firstChild.style.width = `${(i / cfg.items.length) * 100}%`;
-    stage.replaceChildren(h('p', { class: 'muted small' }, `${i + 1} / ${cfg.items.length}`), cfg.render(cfg.items[i]));
+    stage.replaceChildren(...kids(h('p', { class: 'muted small' }, `${i + 1} / ${cfg.items.length}`), cfg.render(cfg.items[i])));
     input.focus();
     if (!cfg.totalSeconds) { itemTimer?.stop(); itemTimer = countdown(timerEl, cfg.seconds, next); }
   };
@@ -203,13 +203,13 @@ function timedSeries({ store, onLeave }, cfg) {
     store.update((s) => { s.ssb[cfg.key].push({ id: uid(), date: new Date().toISOString(), attempted, total: scored.length, avg: Math.round(avg * 100) / 100, responses: scored.map((r) => ({ item: r.item, text: r.text.slice(0, 300) })) }); s.ssb[cfg.key] = s.ssb[cfg.key].slice(-30); });
     const olqCount = {};
     scored.forEach((r) => r.fb.olqs.forEach((o) => { olqCount[o] = (olqCount[o] || 0) + 1; }));
-    root.replaceChildren(back(), pageTitle(`${cfg.title}: review`, `Attempted ${attempted} of ${scored.length}. Average quality score ${avg.toFixed(1)} / 3.`),
+    root.replaceChildren(...kids(back(), pageTitle(`${cfg.title}: review`, `Attempted ${attempted} of ${scored.length}. Average quality score ${avg.toFixed(1)} / 3.`),
       card(h('h2', {}, 'Qualities visible in your responses'), Object.keys(olqCount).length ? list(Object.entries(olqCount).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k}: ${v}`)) : h('p', { class: 'muted' }, 'Few OLQ signals detected. Make responses action-oriented.')),
       card(h('h2', {}, 'Each response'), scored.map((r) => details(`${r.fb.score >= 3 ? '✓' : r.fb.score === 0 ? '—' : '△'} ${r.item.length > 70 ? r.item.slice(0, 70) + '…' : r.item}`,
         h('p', {}, h('strong', {}, 'You wrote: '), r.text || '(blank)'),
         list(r.fb.notes),
         cfg.example?.(r.item) ? h('p', { class: 'small muted' }, `One possible response: ${cfg.example(r.item)}`) : null))),
-      h('div', { class: 'row' }, link('Try again', `#/ssb/${cfg.key}?r=${Date.now()}`, 'btn primary'), link('AI coach', `#/coach?kind=${cfg.key}`, 'btn')));
+      h('div', { class: 'row' }, link('Try again', `#/ssb/${cfg.key}?r=${Date.now()}`, 'btn primary'), link('AI coach', `#/coach?kind=${cfg.key}`, 'btn'))));
   };
 
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); next(); } });
@@ -218,8 +218,8 @@ function timedSeries({ store, onLeave }, cfg) {
   root.append(back(), pageTitle(cfg.title, cfg.intro), card(
     h('p', {}, 'Find a quiet spot. Once you start, the test runs like the real one.'),
     btn('Start test', () => {
-      root.replaceChildren(h('div', { class: 'quiz-top' }, h('strong', {}, cfg.title), h('div', { class: 'row' }, cfg.totalSeconds ? overallEl : timerEl)), bar,
-        card(stage, input, h('div', { class: 'row', style: { marginTop: '.75rem' } }, btn('Next (Enter)', next, 'primary small'), btn('End test', finish, 'small'))));
+      root.replaceChildren(...kids(h('div', { class: 'quiz-top' }, h('strong', {}, cfg.title), h('div', { class: 'row' }, cfg.totalSeconds ? overallEl : timerEl)), bar,
+        card(stage, input, h('div', { class: 'row', style: { marginTop: '.75rem' } }, btn('Next (Enter)', next, 'primary small'), btn('End test', finish, 'small')))));
       if (cfg.totalSeconds) overall = countdown(overallEl, cfg.totalSeconds, finish);
       show();
     }, 'primary'),
@@ -240,8 +240,8 @@ function storyTest({ store, onLeave }, cfg) {
 
   const observe = () => {
     const p = prompts[i];
-    root.replaceChildren(h('div', { class: 'quiz-top' }, h('strong', {}, `${cfg.title} ${i + 1}/${prompts.length}: observe`), timerEl),
-      card(h('p', { class: 'small muted' }, 'The real test shows a hazy picture. Here, visualise this scene:'), h('p', { class: 'q-text' }, p)));
+    root.replaceChildren(...kids(h('div', { class: 'quiz-top' }, h('strong', {}, `${cfg.title} ${i + 1}/${prompts.length}: observe`), timerEl),
+      card(h('p', { class: 'small muted' }, 'The real test shows a hazy picture. Here, visualise this scene:'), h('p', { class: 'q-text' }, p))));
     t = countdown(timerEl, cfg.observe, write);
   };
   const write = () => {
@@ -253,18 +253,18 @@ function storyTest({ store, onLeave }, cfg) {
       i++;
       if (i < prompts.length) observe(); else finish();
     };
-    root.replaceChildren(h('div', { class: 'quiz-top' }, h('strong', {}, `${cfg.title} ${i + 1}/${prompts.length}: write`), timerEl),
-      card(h('p', { class: 'small muted' }, prompts[i]), chars, ta, h('div', { class: 'row', style: { marginTop: '.5rem' } }, btn('Done →', save, 'primary small'))));
+    root.replaceChildren(...kids(h('div', { class: 'quiz-top' }, h('strong', {}, `${cfg.title} ${i + 1}/${prompts.length}: write`), timerEl),
+      card(h('p', { class: 'small muted' }, prompts[i]), chars, ta, h('div', { class: 'row', style: { marginTop: '.5rem' } }, btn('Done →', save, 'primary small')))));
     ta.focus();
     t = countdown(timerEl, cfg.write, save);
   };
   const finish = () => {
     const scored = stories.map((s) => ({ ...s, fb: storyFeedback(s.text) }));
     store.update((st) => { st.ssb.tat.push({ id: uid(), date: new Date().toISOString(), kind: cfg.title, total: scored.length, attempted: scored.filter((x) => x.text).length, avg: Math.round((scored.reduce((n, x) => n + x.fb.score, 0) / scored.length) * 100) / 100, stories: scored.map(({ prompt, characters, text }) => ({ prompt, characters, text })) }); st.ssb.tat = st.ssb.tat.slice(-30); });
-    root.replaceChildren(back(), pageTitle(`${cfg.title}: review`),
+    root.replaceChildren(...kids(back(), pageTitle(`${cfg.title}: review`),
       scored.map((s, k) => card(h('h2', {}, `Story ${k + 1}`), h('p', { class: 'small muted' }, s.prompt), s.characters ? h('p', {}, `Characters: ${s.characters}`) : null, h('p', { style: { whiteSpace: 'pre-wrap' } }, s.text || '(blank)'), list(s.fb.notes), s.fb.olqs.length ? h('p', { class: 'small' }, `OLQs shown: ${s.fb.olqs.join(', ')}`) : null)),
       cfg.title === 'PPDT' ? card(h('h2', {}, 'Next: narration'), h('p', {}, 'Say your story aloud in 1 minute with a timer. Then practise defending it calmly in a group discussion.')) : null,
-      h('div', { class: 'row' }, link('Try again', `#/ssb/${cfg.title.toLowerCase()}?r=${Date.now()}`, 'btn primary'), link('AI coach on a story', '#/coach?kind=tat', 'btn')));
+      h('div', { class: 'row' }, link('Try again', `#/ssb/${cfg.title.toLowerCase()}?r=${Date.now()}`, 'btn primary'), link('AI coach on a story', '#/coach?kind=tat', 'btn'))));
   };
 
   root.append(back(), pageTitle(cfg.title === 'PPDT' ? 'PPDT practice' : 'TAT practice', cfg.title === 'PPDT' ? GUIDES.ppdt.body.join(' ') : GUIDES.tat.body.join(' ')),

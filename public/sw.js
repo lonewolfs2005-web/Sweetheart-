@@ -1,6 +1,6 @@
 // Service worker: precaches the whole app so it works fully offline.
 // Bump VERSION on every release (test/sw.test.js checks the asset list).
-const VERSION = 'cp-v1.0.0';
+const VERSION = 'cp-v1.1.0';
 const ASSETS = [
   '/',
   '/index.html',
@@ -13,6 +13,7 @@ const ASSETS = [
   '/js/app.js',
   '/js/lib/api.js',
   '/js/lib/feedback.js',
+  '/js/lib/figures.js',
   '/js/lib/generators.js',
   '/js/lib/quiz.js',
   '/js/lib/store.js',

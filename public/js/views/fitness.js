@@ -1,4 +1,4 @@
-import { h, card, pageTitle, list, btn, toast, today, lineChart, details, stat } from '../lib/ui.js';
+import { h, card, pageTitle, list, btn, toast, today, lineChart, details, stat, kids } from '../lib/ui.js';
 import { EXERCISES, STANDARDS, PLAN, FITNESS_TIPS, meetsStandard, bmi, bmiBand } from '../data/fitness.js';
 import { uid, streak } from '../lib/store.js';
 
@@ -62,22 +62,23 @@ export default function fitness({ store, rerender }) {
   const chartBox = h('div', {});
   const drawChart = () => {
     const ex = chartEx.value;
-    if (!ex) { chartBox.replaceChildren(h('p', { class: 'muted' }, 'Log a result to see your progress chart.')); return; }
+    if (!ex) { chartBox.replaceChildren(...kids(h('p', { class: 'muted' }, 'Log a result to see your progress chart.'))); return; }
     const pts = logs.filter((l) => l.ex === ex).sort((a, b) => a.date.localeCompare(b.date)).slice(-30).map((l) => ({ x: l.date, y: l.value }));
     const target = std.items.find((i) => i.ex === ex)?.target ?? null;
-    chartBox.replaceChildren(lineChart(pts, { unit: EXERCISES[ex].unit, label: EXERCISES[ex].name, target }), EXERCISES[ex].lowerIsBetter ? h('p', { class: 'small muted' }, 'Lower is better for timed runs.') : null);
+    chartBox.replaceChildren(...kids(lineChart(pts, { unit: EXERCISES[ex].unit, label: EXERCISES[ex].name, target }), EXERCISES[ex].lowerIsBetter ? h('p', { class: 'small muted' }, 'Lower is better for timed runs.') : null));
   };
   chartEx.addEventListener('change', drawChart);
   drawChart();
 
   // ---- plan
-  const startedWeek = Number(localStorage.getItem('cp:planWeek') || 1);
+  let startedWeek = 1;
+  try { startedWeek = Number(localStorage.getItem('cp:planWeek') || 1); } catch { /* storage blocked */ }
   const weekSel = h('select', { 'aria-label': 'Plan week' }, PLAN.map((w) => h('option', { value: w.week, selected: w.week === startedWeek }, `Week ${w.week} (${w.phase})`)));
   const planBox = h('div', {});
   const drawPlan = () => {
-    localStorage.setItem('cp:planWeek', weekSel.value);
+    try { localStorage.setItem('cp:planWeek', weekSel.value); } catch { /* storage blocked */ }
     const w = PLAN[Number(weekSel.value) - 1];
-    planBox.replaceChildren(h('table', { class: 'table' }, h('tbody', {}, w.days.map((d) => h('tr', {}, h('td', {}, h('strong', {}, d.day)), h('td', {}, h('div', {}, d.focus), h('div', { class: 'small muted' }, d.detail)))))));
+    planBox.replaceChildren(...kids(h('table', { class: 'table' }, h('tbody', {}, w.days.map((d) => h('tr', {}, h('td', {}, h('strong', {}, d.day)), h('td', {}, h('div', {}, d.focus), h('div', { class: 'small muted' }, d.detail))))))));
   };
   weekSel.addEventListener('change', drawPlan);
   drawPlan();

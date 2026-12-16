@@ -56,7 +56,12 @@ export function uid() {
   return 'id-' + Math.random().toString(36).slice(2) + Date.now().toString(36);
 }
 
-export function createStore(storage = globalThis.localStorage) {
+function safeLocalStorage() {
+  // Accessing localStorage can throw (blocked cookies, sandboxed frames).
+  try { const s = globalThis.localStorage; s?.getItem('x'); return s; } catch { return null; }
+}
+
+export function createStore(storage = safeLocalStorage()) {
   let state;
   try { state = normalize(JSON.parse(storage?.getItem(STORAGE_KEY) || 'null')); }
   catch { state = defaultState(); }
@@ -74,7 +79,7 @@ export function createStore(storage = globalThis.localStorage) {
       return state;
     },
     replace(newState) { return this.update(() => normalize(newState)); },
-    reset() { storage?.removeItem(STORAGE_KEY); state = defaultState(); listeners.forEach((l) => l(state)); },
+    reset() { try { storage?.removeItem(STORAGE_KEY); } catch { /* ignore */ } state = defaultState(); listeners.forEach((l) => l(state)); },
     subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
   };
 }

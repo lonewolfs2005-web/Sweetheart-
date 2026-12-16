@@ -1,4 +1,4 @@
-import { h, card, pageTitle, list, btn, link } from '../lib/ui.js';
+import { h, card, pageTitle, list, btn, link, kids } from '../lib/ui.js';
 import { api } from '../lib/api.js';
 import { watFeedback, srtFeedback, storyFeedback, sdFeedback } from '../lib/feedback.js';
 
@@ -42,9 +42,9 @@ export default async function coach({ store, params }) {
   const go = async (button) => {
     const k = kindSel.value;
     const content = text.value.trim();
-    if (content.length < 5) { out.replaceChildren(card(h('p', {}, 'Write something first.'))); return; }
+    if (content.length < 5) { out.replaceChildren(...kids(card(h('p', {}, 'Write something first.')))); return; }
     const local = localFeedback(k, promptIn.value, content);
-    out.replaceChildren(card(h('h2', {}, 'Instant check (offline)'), list(local.notes), local.olqs?.length ? h('p', { class: 'small' }, `OLQs visible: ${local.olqs.join(', ')}`) : null));
+    out.replaceChildren(...kids(card(h('h2', {}, 'Instant check (offline)'), list(local.notes), local.olqs?.length ? h('p', { class: 'small' }, `OLQs visible: ${local.olqs.join(', ')}`) : null)));
     if (!meta.aiEnabled) return;
     button.disabled = true;
     const wait = h('p', { class: 'muted' }, 'AI coach is reading your answer…');

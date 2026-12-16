@@ -158,3 +158,14 @@ textarea { min-height: 6rem; resize: vertical; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 @media print { .nav, .btn { display: none !important; } main { padding: 0; } }
 .quiz-title { font-size: 1.05rem; margin: 0; }
+
+/* Non-verbal figures */
+.fig { color: var(--text); display: inline-block; vertical-align: middle; flex: none; }
+.fig-row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: .25rem 0 1rem; }
+.fig-sep, .fig-q { font-size: 1.5rem; font-weight: 700; color: var(--muted); padding: 0 .15rem; }
+.fig-q { border: 2px dashed var(--border); border-radius: 6px; width: 72px; height: 72px; display: inline-flex; align-items: center; justify-content: center; }
+.fig-mirror { display: inline-block; padding: 4px; }
+.fig-mirror-v { border-right: 4px double var(--series-1); padding-right: 12px; }
+.fig-mirror-h { border-bottom: 4px double var(--series-1); padding-bottom: 12px; }
+.opt .fig { margin-left: .75rem; }
+.opt { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }

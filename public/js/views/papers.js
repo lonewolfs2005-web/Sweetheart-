@@ -1,4 +1,4 @@
-import { h, card, pageTitle, ext, btn, toast, fmtDate, link } from '../lib/ui.js';
+import { h, card, pageTitle, ext, btn, toast, fmtDate, link, kids } from '../lib/ui.js';
 import { buildPaperArchive, OFFICIAL_LINKS } from '../data/exams.js';
 
 export default function papers({ store, params }) {
@@ -10,10 +10,10 @@ export default function papers({ store, params }) {
   const listEl = h('div', {});
   const draw = () => {
     const st = store.get();
-    listEl.replaceChildren(...groupByYear(archive).map(([year, items]) => card(
+    listEl.replaceChildren(...kids(...groupByYear(archive).map(([year, items]) => card(
       h('h2', {}, String(year)),
       items.map((p) => paperRow(p, st.papers[p.id] || {}, store, draw)),
-    )));
+    ))));
   };
   draw();
 

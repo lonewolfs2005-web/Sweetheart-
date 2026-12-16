@@ -1,15 +1,17 @@
-import { h, card, pageTitle, btn, link, toast, countdown, fmtTime, fmtDate, details } from '../lib/ui.js';
+import { h, card, pageTitle, btn, link, toast, countdown, fmtTime, fmtDate, details, kids } from '../lib/ui.js';
 import { SUBJECTS, MOCKS, MARKING, buildPractice, buildMock, score, staticTopics, weakTopics, recordMistake, reviewResult, dueMistakes } from '../lib/quiz.js';
 import { topicsFor } from '../lib/generators.js';
+import { figureTopics, renderFigure, renderStem } from '../lib/figures.js';
 import { uid } from '../lib/store.js';
 
-const topicsOf = (subject) => (subject === 'Elementary Mathematics' || subject === 'Reasoning' ? topicsFor(subject) : staticTopics(subject));
+const topicsOf = (subject) => (subject === 'Non-verbal Reasoning' ? figureTopics() : subject === 'Elementary Mathematics' || subject === 'Reasoning' ? topicsFor(subject) : staticTopics(subject));
+const optFig = (q, k) => (Array.isArray(q.optionFigs) && q.optionFigs[k] ? renderFigure(q.optionFigs[k], { size: 64, label: `option ${'ABCD'[k]}` }) : null);
 
 function index({ store }) {
   const s = store.get();
   const subjSel = h('select', { id: 'subj' }, SUBJECTS.map((x) => h('option', {}, x)));
   const topicSel = h('select', { id: 'topic' });
-  const fillTopics = () => topicSel.replaceChildren(h('option', { value: '' }, 'All topics (weak topics weighted up)'), ...topicsOf(subjSel.value).map((t) => h('option', {}, t)));
+  const fillTopics = () => topicSel.replaceChildren(...kids(h('option', { value: '' }, 'All topics (weak topics weighted up)'), ...topicsOf(subjSel.value).map((t) => h('option', {}, t))));
   subjSel.addEventListener('change', fillTopics);
   fillTopics();
   const countSel = h('select', { id: 'count' }, [10, 15, 25, 50].map((n) => h('option', { value: n }, `${n} questions`)));
@@ -26,7 +28,7 @@ function index({ store }) {
         h('div', {}, h('label', { for: 'count' }, 'Length'), countSel),
         h('div', {}, h('label', {}, 'Mode'), h('label', { class: 'inline', for: 'timed' }, timed, 'Timed (45 s per question, answers shown at the end)')),
       ),
-      h('p', { class: 'small muted' }, 'Maths and reasoning questions are generated fresh every time, so the supply is unlimited. English, GK and military aptitude come from an original question bank.'),
+      h('p', { class: 'small muted' }, 'Maths, reasoning and non-verbal (figure) questions are generated fresh every time, so the supply is unlimited. English, GK and military aptitude come from an original question bank.'),
       h('div', { class: 'row', style: { marginTop: '.75rem' } }, btn('Start', () => {
         const q = new URLSearchParams({ subject: subjSel.value, count: countSel.value });
         if (topicSel.value) q.set('topic', topicSel.value);
@@ -86,10 +88,10 @@ function run({ store, params, onLeave }) {
   onLeave(() => { timer?.stop(); window.removeEventListener('beforeunload', confirmLeave); });
 
   function drawPalette() {
-    palette.replaceChildren(...session.questions.map((_, k) => h('button', {
+    palette.replaceChildren(...kids(...session.questions.map((_, k) => h('button', {
       type: 'button', class: `${answers[k] != null ? 'answered' : ''} ${k === i ? 'current' : ''}`, 'aria-label': `Question ${k + 1}${answers[k] != null ? ', answered' : ''}`,
       onClick: () => { i = k; draw(); },
-    }, String(k + 1))));
+    }, String(k + 1)))));
   }
 
   function draw() {
@@ -104,10 +106,11 @@ function run({ store, params, onLeave }) {
       return h('button', { type: 'button', class: cls, disabled: reveal, onClick: () => {
         answers[i] = answers[i] === k && !session.instant ? null : k; // tap again to clear in mock mode
         draw();
-      } }, `${'ABCD'[k]}. ${o}`);
+      } }, q.optionFigs ? 'ABCD'[k] : `${'ABCD'[k]}. ${o}`, optFig(q, k));
     }));
-    body.replaceChildren(
+    body.replaceChildren(...kids(
       h('p', { class: 'q-text' }, q.q),
+      renderStem(q.figure, h),
       opts,
       reveal ? h('div', { class: 'explain' }, h('strong', {}, answers[i] === q.a ? 'Correct. ' : 'Not quite. '), q.explanation || '') : null,
       h('div', { class: 'spread', style: { marginTop: '1rem' } },
@@ -115,7 +118,7 @@ function run({ store, params, onLeave }) {
         session.instant ? null : btn('Clear', () => { answers[i] = null; draw(); }, 'small'),
         i < N - 1 ? btn('Next →', () => { i++; draw(); }, 'primary small') : btn('Submit', () => submit(), 'primary small'),
       ),
-    );
+    ));
     drawPalette();
   }
 
@@ -141,7 +144,7 @@ function run({ store, params, onLeave }) {
 
   function showResults(res, duration) {
     const topics = Object.entries(res.byTopic).sort((a, b) => (a[1].correct / Math.max(1, a[1].correct + a[1].wrong)) - (b[1].correct / Math.max(1, b[1].correct + b[1].wrong)));
-    root.replaceChildren(
+    root.replaceChildren(...kids(
       pageTitle('Result', session.title),
       card(h('div', { class: 'stats' },
         h('div', { class: 'stat' }, h('div', { class: 'stat-value' }, `${res.score}/${Math.round(res.max * 100) / 100}`), h('div', { class: 'stat-label' }, `Score (${MARKING[session.scheme].label})`)),
@@ -156,12 +159,13 @@ function run({ store, params, onLeave }) {
       card(h('h2', {}, 'Review answers'), session.questions.map((q, k) => details(
         `${k + 1}. ${answers[k] == null ? '— skipped' : answers[k] === q.a ? '✓' : '✗'} ${q.q.slice(0, 90)}${q.q.length > 90 ? '…' : ''}`,
         h('p', {}, q.q),
-        h('p', {}, h('strong', {}, 'Correct: '), q.options[q.a]),
-        answers[k] != null && answers[k] !== q.a ? h('p', {}, h('strong', {}, 'Yours: '), q.options[answers[k]]) : null,
+        renderStem(q.figure, h),
+        h('p', {}, h('strong', {}, 'Correct: '), q.options[q.a], optFig(q, q.a)),
+        answers[k] != null && answers[k] !== q.a ? h('p', {}, h('strong', {}, 'Yours: '), q.options[answers[k]], optFig(q, answers[k])) : null,
         h('p', { class: 'muted' }, q.explanation || ''),
       ))),
       h('div', { class: 'row' }, link('Practise again', '#/practice', 'btn primary'), link('Mistake notebook', '#/practice/review', 'btn'), link('Home', '#/', 'btn')),
-    );
+    ));
     window.scrollTo(0, 0);
   }
 

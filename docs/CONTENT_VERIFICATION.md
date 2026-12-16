@@ -1,0 +1,38 @@
+# Content Verification Log
+
+Exam rules change every year. This log records which facts in the app were checked, against what, and which are still uncertain. **Before each exam cycle, re-check every row against the latest official notification** (UPSC for CDS; the IAF careers portal for AFCAT). These are the only authoritative sources. The sources below are secondary (coaching and news sites) and were used for cross-checking only.
+
+Last checked: 16 Dec 2026.
+
+## Confirmed (several independent sources agree)
+
+| Fact in the app | Where it lives | Sources |
+|---|---|---|
+| CDS: negative marking of ⅓ of the question's marks | `data/exams.js`, `lib/quiz.js` | [PW](https://www.pw.live/defence/exams/cds-eligibility), [Careers360](https://competition.careers360.com/articles/cds-eligibility-criteria) |
+| AFCAT: 100 questions, 300 marks, 2 hours, +3 / −1 | `data/exams.js`, `lib/quiz.js` | [Careers360](https://competition.careers360.com/articles/afcat-exam-pattern), [Shiksha](https://www.shiksha.com/exams/afcat) |
+| AFCAT ages: Flying 20–24, Ground Duty 20–26 | `data/exams.js` | [Shiksha](https://www.shiksha.com/exams/afcat) |
+| Army PFT: 2.4 km in 15 min, 13 push-ups, 25 sit-ups, 6 chin-ups, 3–4 m rope | `data/fitness.js` | [Testbook](https://testbook.com/amp/defence/ssb-medical-test) and coaching guides |
+| 5 AFSBs: Dehradun, Mysuru, Gandhinagar, Varanasi, Guwahati (moved from Kanchrapara in 2021) | `data/ssb.js` | [PW](https://pw.live/defence/exams/list-of-ssb-centers-in-india), [Doon Defence Dreamers](https://doondefencedreamers.com/ssb-centers-in-india-complete-guide/) |
+| MiG-21 retired on 26 Sep 2025 at Chandigarh (current-affairs question) | `data/questions-gk.js` | [News On AIR](https://www.newsonair.gov.in/indian-air-force-bids-farewell-to-legendary-mig-21-after-six-decades-of-service) |
+
+## Uncertain: the app now says so in its text
+
+| Item | What the app says now | Why |
+|---|---|---|
+| EKT (Engineering Knowledge Test) with AFCAT | "Sources disagree on whether EKT is still held; check the current notification" | Secondary sources conflict for recent cycles |
+| CPSS is a once-in-a-lifetime test | "Widely described as once-in-a-lifetime… confirm the current rule" | No primary source found |
+| IAF fitness: 1.6 km in 10 min, 10 push-ups, 3 chin-ups | Labelled "commonly cited guidance". The sit-ups figure is marked unconfirmed | [Testbook](https://testbook.com/amp/afcat/physical-standard-test) gives running, push-ups and chin-ups only |
+| Flying-branch candidates' choice of AFSB | Notes that only certain boards may be available | Depends on the notification |
+| CDS ages and women's eligibility per academy | Shown as an indicative range; the user is pointed to the UPSC notice | Changed in recent years; sources conflict |
+
+## Not fact-checkable by design
+
+- **Previous-year papers:** the app does **not** reproduce question papers. It links to the official UPSC archive and the IAF portal, and holds original practice questions written in the same style. This avoids copyright issues and invented "PYQs".
+- **Generated questions (maths, reasoning, figures):** the answers are computed, not typed. Correctness is verified by tests (`test/content.test.js`, `test/figures.test.js`).
+- **SSB advice (OLQs, TAT/WAT/SRT tips):** this is widely published guidance, not official rules. The app presents it as guidance.
+
+## Before public launch
+
+1. A second person (an ex-serviceman, an SSB-recommended candidate, or a coaching teacher) reviews `data/ssb.js`, `data/questions-gk.js` and `data/fitness.js`.
+2. Replace every "uncertain" row with the wording from the latest official notification.
+3. Add the date of that check here.

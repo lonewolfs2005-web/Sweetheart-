@@ -1,5 +1,5 @@
 import { createStore } from './lib/store.js';
-import { h } from './lib/ui.js';
+import { h, kids } from './lib/ui.js';
 import { api } from './lib/api.js';
 import dashboard from './views/dashboard.js';
 import exams from './views/exams.js';
@@ -52,7 +52,7 @@ async function render() {
     reportError(e);
     node = h('div', { class: 'card' }, h('h1', {}, 'Something went wrong'), h('p', {}, 'This screen failed to load. Your data is safe on this device.'), h('a', { href: '#/' }, 'Go home'));
   }
-  main.replaceChildren(node);
+  main.replaceChildren(...kids(node));
   main.focus({ preventScroll: true });
   window.scrollTo(0, 0);
 }

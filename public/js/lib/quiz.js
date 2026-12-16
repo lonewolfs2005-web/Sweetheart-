@@ -4,9 +4,10 @@
 import english from '../data/questions-english.js';
 import { GK, MILITARY } from '../data/questions-gk.js';
 import { generate, rng } from './generators.js';
+import { generateFigures } from './figures.js';
 
 export const STATIC_BANK = [...english, ...GK, ...MILITARY];
-export const SUBJECTS = ['English', 'General Knowledge', 'Military Aptitude', 'Elementary Mathematics', 'Reasoning'];
+export const SUBJECTS = ['English', 'General Knowledge', 'Military Aptitude', 'Elementary Mathematics', 'Reasoning', 'Non-verbal Reasoning'];
 
 export const MARKING = {
   cds: { correct: 1, wrong: -1 / 3, label: '+1, −⅓ (scaled to paper marks)' },
@@ -31,6 +32,7 @@ export function staticTopics(subject) {
 // reasoning are generated fresh. Weak topics (from history) are weighted up.
 export function buildPractice({ subject, topic = null, count = 10, seed = Date.now(), weakTopics = [] }) {
   const r = rng(seed);
+  if (subject === 'Non-verbal Reasoning') return generateFigures(count, seed, topic || null);
   if (subject === 'Elementary Mathematics' || subject === 'Reasoning') {
     return generate(subject, count, seed, topic || null);
   }
@@ -59,9 +61,9 @@ export const MOCKS = {
   afcat: { exam: 'afcat', title: 'AFCAT — full mock (100 questions)', minutes: 120, parts: [
     { subject: 'General Knowledge', count: 20 }, { subject: 'Military Aptitude', count: 10 },
     { subject: 'English', count: 30 }, { subject: 'Elementary Mathematics', count: 15, label: 'Numerical Ability' },
-    { subject: 'Reasoning', count: 25 },
+    { subject: 'Reasoning', count: 13 }, { subject: 'Non-verbal Reasoning', count: 12, label: 'Spatial ability' },
   ] },
-  'oir-drill': { exam: 'practice', title: 'OIR drill (verbal)', minutes: 10, parts: [{ subject: 'Reasoning', count: 20 }] },
+  'oir-drill': { exam: 'practice', title: 'OIR drill (verbal + non-verbal)', minutes: 10, parts: [{ subject: 'Reasoning', count: 12 }, { subject: 'Non-verbal Reasoning', count: 8 }] },
 };
 
 export function buildMock(id, seed = Date.now()) {
@@ -149,6 +151,6 @@ export function dueMistakes(notebook, now = Date.now()) {
 }
 
 function snapshot(q) {
-  const { id, subject, topic, q: text, options, a, explanation } = q;
-  return { id, subject, topic, q: text, options, a, explanation };
+  const { id, subject, topic, q: text, options, a, explanation, figure, optionFigs } = q;
+  return { id, subject, topic, q: text, options, a, explanation, ...(figure !== undefined ? { figure } : {}), ...(optionFigs ? { optionFigs } : {}) };
 }
