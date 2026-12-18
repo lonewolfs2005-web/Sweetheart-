@@ -123,16 +123,34 @@ export function whereYouStand({ english = null, gk = null, maths = null }, n = 4
 // Parse an answer key typed or pasted by the user: "1-B 2-C", "BCAD…", "b,c,a".
 // X, - or * marks a question the official key shows as dropped; dropped
 // questions are left out of the score.
-export function parseKey(text, n) {
+// Read an answer key pasted or typed by the user. Accepts:
+//  • UPSC's table with all four booklet series per question
+//    ("1 C B A D" or "1 (c) (b) (a) (d)") → the column for `series` is used;
+//  • numbered answers ("1-b 2-d", "1) b", "1. (b)", "Q1 B");
+//  • a plain string of letters ("BDAC…").
+// X or * marks a question UPSC dropped. Returns an array of n entries:
+// 0–3 (a–d), 'X' (dropped) or null (not found). `format` says which form was read.
+const L = '[(\\[]?([ABCDX*])[)\\]]?(?![A-Z])';
+export function parseKey(text, n, series = 'A') {
   const s = String(text || '').toUpperCase();
-  const pairs = [...s.matchAll(/(\d{1,3})\s*[).:\-–]?\s*([ABCDX*])/g)];
   const key = new Array(n).fill(null);
-  if (pairs.length >= Math.min(5, n)) {
-    for (const [, num, ch] of pairs) { const i = Number(num) - 1; if (i >= 0 && i < n) key[i] = ch === 'X' || ch === '*' ? 'X' : 'ABCD'.indexOf(ch); }
-  } else {
-    const letters = s.replace(/[^ABCDX*\-]/g, '').split('');
-    letters.slice(0, n).forEach((ch, i) => { key[i] = 'ABCD'.includes(ch) ? 'ABCD'.indexOf(ch) : 'X'; });
+  const val = (ch) => (ch === 'X' || ch === '*' ? 'X' : 'ABCD'.indexOf(ch));
+  const col = Math.max(0, 'ABCD'.indexOf(String(series).toUpperCase()));
+  const table = [...s.matchAll(new RegExp(`(?<![0-9])(\\d{1,3})\\s*[).:\\-–]?\\s*${L}\\s*${L}\\s*${L}\\s*${L}`, 'g'))];
+  if (table.length >= Math.min(3, n)) {
+    for (const m of table) { const i = Number(m[1]) - 1; if (i >= 0 && i < n) key[i] = val(m[2 + col]); }
+    key.format = 'table';
+    return key;
   }
+  const pairs = [...s.matchAll(new RegExp(`(?<![0-9])(\\d{1,3})\\s*[).:\\-–]?\\s*${L}`, 'g'))];
+  if (pairs.length) {
+    for (const [, num, ch] of pairs) { const i = Number(num) - 1; if (i >= 0 && i < n) key[i] = val(ch); }
+    key.format = 'numbered';
+    return key;
+  }
+  const letters = s.replace(/[^ABCDX*]/g, '').split('');
+  letters.slice(0, n).forEach((ch, i) => { key[i] = val(ch); });
+  key.format = 'letters';
   return key;
 }
 

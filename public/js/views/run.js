@@ -50,9 +50,12 @@ export default function run({ store, onLeave }) {
       watcher = await watchGps((fix) => {
         const sec = elapsed + (Date.now() - startAt) / 1000;
         track = addFix(track, { ...fix, elapsed: sec });
-        status.textContent = `GPS accuracy ±${Math.round(fix.acc || 0)} m${track.rejected ? ` · ${track.rejected} noisy points ignored` : ''}`;
+        status.textContent = `GPS accuracy ±${Math.round(fix.acc || 0)} m${track.rejected ? ` · ${track.rejected} noisy points ignored` : ''}${watcher?.background ? ' · keeps tracking with the screen off' : ''}`;
+        // Check the distance here too: timers slow down while the screen is off.
+        const target = MODES[mode].meters;
+        if (target && track.meters >= target && state === 'running') { toast(`${MODES[mode].label} done!`); finish(); }
       }, (e) => { status.textContent = `GPS problem: ${e?.message || e}`; });
-      await keepAwake(true);
+      if (!watcher.background) await keepAwake(true);
       startAt = Date.now(); state = 'running';
       startBtn.textContent = 'Pause'; stopBtn.disabled = false;
       timer = setInterval(tickUi, 500);
@@ -98,7 +101,7 @@ export default function run({ store, onLeave }) {
       status,
       splitsEl,
       h('p', { class: 'small muted' }, isNative()
-        ? 'Keep the app open with the screen on while you run (the app keeps the screen awake). Android may stop GPS if you switch apps.'
+        ? 'You can lock the screen or use music apps while you run: a "Run in progress" notification shows that tracking is on. Allow location and notifications when asked.'
         : 'In a browser, keep this tab open and the screen on. For the best tracking, use the Android app.'),
     ),
     summary,

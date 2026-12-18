@@ -1,8 +1,7 @@
 import { h, card, stat, pageTitle, link, today } from '../lib/ui.js';
-import { buildPlan } from '../lib/planner.js';
 import { wordOfDay } from '../data/vocab.js';
 import { streak, daysUntil } from '../lib/store.js';
-import { weakTopics, dueMistakes } from '../lib/quiz.js';
+import { weakTopics, dueMistakes } from '../lib/analytics.js';
 
 const TIPS = [
   'Read one editorial today and write down five new words with example sentences.',
@@ -44,7 +43,7 @@ export default function dashboard({ store }) {
     ) : null,
     card(
       h('div', { class: 'stats' },
-        stat('Days to exam', d == null ? '—' : d < 0 ? 'Done' : String(d), s.profile.examDate ? s.profile.examDate : 'Set in Settings'),
+        stat('Days to exam', d == null ? '—' : d < 0 ? 'Passed' : String(d), d != null && d < 0 ? 'Set your next date in Settings' : s.profile.examDate ? s.profile.examDate : 'Set in Settings'),
         stat('Active-day streak', String(streak(allActive)), 'days in a row'),
         stat('Questions solved', String(totalQ)),
         stat('Accuracy', totalAttempted ? `${Math.round((totalCorrect / totalAttempted) * 100)}%` : '—', 'of attempted'),
@@ -52,6 +51,7 @@ export default function dashboard({ store }) {
         stat('Workouts logged', String(s.fitness.logs.length)),
       ),
     ),
+    backupNudge(s),
     plannerCard(s),
     wordCard(),
     card(h('h2', {}, 'Tip of the day'), h('p', {}, tip)),
@@ -76,12 +76,28 @@ export default function dashboard({ store }) {
   );
 }
 
+// The plan needs the question bank's topic list, so it loads just after Home appears.
 function plannerCard(s) {
+  const slot = h('div', {}, card(h('h2', {}, "Today's plan"), h('p', { class: 'muted small' }, 'Loading…')));
+  import('../lib/planner.js').then(({ buildPlan }) => slot.replaceChildren(plannerCardBody(s, buildPlan))).catch(() => slot.replaceChildren());
+  return slot;
+}
+
+function plannerCardBody(s, buildPlan) {
   const plan = buildPlan({ examDate: s.profile.examDate, hours: s.planner.hours, days: s.planner.days, target: s.profile.target, weakSubjects: s.planner.weak, weakTopics: weakTopics(s.attempts, 3), due: dueMistakes(s.mistakes).length });
   const d = today();
   const done = plan.tasks.filter((_, i) => s.planner.done[`${d}:${i}`]).length;
   return card(h('div', { class: 'spread' }, h('h2', {}, `Today's plan · ${done}/${plan.tasks.length}`), link('Open planner', '#/planner', 'btn small')),
     h('ul', { class: 'tasks compact' }, plan.tasks.slice(0, 4).map((t, i) => h('li', { class: s.planner.done[`${d}:${i}`] ? 'done' : '' }, h('a', { href: t.href }, t.label), h('span', { class: 'pill' }, `${t.minutes} min`)))));
+}
+
+// Data lives only on this phone, so remind people to keep a backup file.
+function backupNudge(s) {
+  const used = s.attempts.length + s.fitness.logs.length + s.ssb.wat.length + s.omr.results.length;
+  const age = Date.now() - (s.settings.lastBackup || 0);
+  if (used < 5 || age < 14 * 86400000) return null;
+  return h('p', { class: 'notice' }, s.settings.lastBackup ? 'Your last backup is over two weeks old. ' : 'Your progress is only on this phone. ',
+    link('Export a backup', '#/settings'), ' so a lost or reset phone does not wipe it.');
 }
 
 function wordCard() {

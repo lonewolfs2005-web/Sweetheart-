@@ -80,6 +80,15 @@ await step('official paper: answer sheet scores against a pasted key', async () 
   await page.getByRole('button', { name: 'Score my sheet' }).click();
   await page.getByText(/Score: 0\.33 \/ 100/).waitFor(); // 1 right (+1), 2 wrong (−2 × ⅓)
   await page.locator('.stand-row').first().waitFor();
+  // UPSC's four-series key table: the app must read the column for the chosen series.
+  const table = Array.from({ length: 100 }, (_, i) => `${i + 1} ${['A B C D', 'C D A B', 'B A D C'][i % 3]}`).join('\n');
+  await page.locator('textarea').fill(table);
+  await page.getByText(/Read 100 of 100 answers \(UPSC table, series A column\)/).waitFor();
+  await page.getByRole('combobox', { name: 'Booklet series' }).selectOption('C');
+  await page.getByText(/series C column\)\. First ten: 1c 2a 3d/).waitFor();
+  await page.getByRole('button', { name: 'Score my sheet' }).click();
+  // Series C key starts c, a, d: answers a, b, c are all wrong → −3 × ⅓ = −1.
+  await page.getByText(/Score: -1 \/ 100/).waitFor();
 });
 await step('cut-offs page: official table and calculator', async () => {
   await go('/cutoffs');

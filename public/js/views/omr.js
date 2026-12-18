@@ -17,7 +17,8 @@ export default function omr({ store, params, onLeave }) {
   let elapsed = saved.elapsed || 0;
   let running = false, tick = null;
 
-  const persist = () => store.update((s) => { s.omr.drafts[draftId] = { answers, flags: [...flags], elapsed, series: seriesSel.value, updated: Date.now() }; });
+  let keyArea = null; const keyText = () => (keyArea ? keyArea.value.slice(0, 4000) : saved.key || '');
+  const persist = () => store.update((s) => { s.omr.drafts[draftId] = { ...(s.omr.drafts[draftId] || {}), answers, flags: [...flags], elapsed, series: seriesSel.value, key: keyText(), updated: Date.now() }; });
   const timerEl = h('span', { class: 'timer' }, fmtTime(spec.minutes * 60 - elapsed));
   const startBtn = btn(elapsed ? 'Resume timer' : 'Start timer', () => toggle(), 'primary small');
   function toggle() {
@@ -56,10 +57,21 @@ export default function omr({ store, params, onLeave }) {
   grid.replaceChildren(...kids(...answers.map((_, i) => row(i))));
   updateCounts();
 
-  const keyArea = h('textarea', { rows: 4, placeholder: 'Paste or type the official key for YOUR booklet series, e.g. "1-b 2-d 3-a …" or "BDAC…". Use X for a dropped question.', 'aria-label': 'Official answer key' }, saved.key || '');
+  const keyPreview = h('p', { class: 'small muted', 'aria-live': 'polite' });
+  const showPreview = () => {
+    if (!keyArea.value.trim()) { keyPreview.textContent = 'Paste UPSC\'s whole key table (all four series are fine: the app picks your series) or type answers like "1-b 2-d" or "BDAC…".'; return; }
+    const k = parseKey(keyArea.value, N, seriesSel.value);
+    const got = k.filter((x) => x != null).length;
+    const how = k.format === 'table' ? `UPSC table, series ${seriesSel.value} column` : k.format === 'numbered' ? 'numbered answers' : 'letters in order';
+    const first = k.slice(0, 10).map((x, i) => `${i + 1}${x == null ? '?' : x === 'X' ? '✕' : 'abcd'[x]}`).join(' ');
+    keyPreview.textContent = `Read ${got} of ${N} answers (${how}). First ten: ${first}. Check these against the PDF before scoring.`;
+  };
+  keyArea = h('textarea', { rows: 4, placeholder: 'Paste the official key here', 'aria-label': 'Official answer key', onInput: showPreview }, saved.key || '');
+  seriesSel.addEventListener('change', () => { showPreview(); persist(); });
+  showPreview();
   const resultEl = h('div', {});
   function scoreIt() {
-    const key = parseKey(keyArea.value, N);
+    const key = parseKey(keyArea.value, N, seriesSel.value);
     const keyed = key.filter((k) => k != null).length;
     if (keyed < N * 0.5) { toast(`Only ${keyed} of ${N} answers found in the key. Check the format.`, 'bad'); return; }
     const res = scoreOmr(answers, key, spec.marks);
@@ -98,6 +110,7 @@ export default function omr({ store, params, onLeave }) {
     card(
       h('h2', {}, 'Score against the official key'),
       keyArea,
+      keyPreview,
       h('div', { class: 'row', style: { marginTop: '.5rem' } }, btn('Score my sheet', scoreIt, 'primary'),
         btn('Clear sheet', () => {
           if (!confirm('Clear all marked answers for this paper?')) return;

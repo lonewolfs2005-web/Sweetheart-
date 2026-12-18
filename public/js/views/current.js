@@ -1,4 +1,12 @@
 // Monthly current-affairs packs with sources and a quiz per month.
+
+// Say what kind of source it is, so people know how much to trust it.
+function sourceLabel(url) {
+  const host = new URL(url).hostname;
+  if (/(^|\.)(gov\.in|nic\.in|mil)$/.test(host)) return 'Official source';
+  if (/wikipedia\.org$/.test(host)) return 'Source: Wikipedia (check the official site)';
+  return `Source: ${host.replace(/^www\./, '')}`;
+}
 import { h, card, pageTitle, ext, link } from '../lib/ui.js';
 import { PACKS } from '../data/current-affairs.js';
 
@@ -22,7 +30,7 @@ export default function current({ store }) {
             h('label', { class: 'inline' }, box, h('strong', {}, it.title)),
             h('p', { class: 'small muted' }, new Date(it.date + 'T00:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })),
             h('p', {}, it.detail),
-            h('p', { class: 'small' }, ext('Source', it.source)),
+            h('p', { class: 'small' }, ext(sourceLabel(it.source), it.source), it.also ? ' · ' : null, it.also ? ext('Second source', it.also) : null),
           );
         }),
       );

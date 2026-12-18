@@ -58,8 +58,25 @@ Apple rejects thin website wrappers (Guideline 4.2). Ship iOS as a home-screen P
 
 `.github/workflows/android.yml` wraps `public/` in a Capacitor Android app (`android/`, `capacitor.config.json`) and builds an APK on every push. The APK is published as the GitHub release **`app-latest`**. Open `https://github.com/lonewolfs2005-web/Sweetheart-/releases/tag/app-latest` on the phone, download `CommissionPrep.apk` and install it. Android asks once to allow installs from the browser.
 
-- The APK is signed with a fixed debug key (`android/app/debug.keystore`), so every new build installs as an update and keeps the user's data. **Never use that key for Play Store builds.** Create a private upload key, store it in GitHub secrets and build `bundleRelease` (AAB) for Play.
+- Since v1.3 CI builds a **release** APK (not debuggable). See "Signing" below.
 - Local build: `npm run android:build` (needs JDK 21 and the Android SDK).
 - Icons and splash screens: replace the files in `assets/`, then run `npx @capacitor/assets generate --android`.
-- Permissions (v1.2): microphone (speak-aloud), fine/coarse location (GPS run, not required to install), notifications (reminders). Each is requested only when the user starts that feature. Declare them in the Play data-safety form: no data is collected or shared.
+- Permissions (v1.3): microphone (speak-aloud); fine/coarse location plus a **location foreground service** (GPS run keeps tracking with the screen off and shows a "Run in progress" notification while it does); notifications (reminders and the run notification). Each is requested only when the user starts that feature. `SCHEDULE_EXACT_ALARM` is removed on purpose (Play restricts it to alarm apps); reminders may arrive a few minutes late. Play data-safety form: no data is collected or shared. Play will also ask for a short video showing why the location foreground service is needed (the run tracker).
+- Backups: Android apps ignore browser downloads, so "Export backup" uses the Filesystem and Share plugins to hand the file to the Android share sheet.
+
+### Signing
+
+The first APKs (≤ v1.2.1) were signed with `android/app/debug.keystore`, which is public in this repository. Anyone could have used it to build a fake "update". v1.3 fixes this with **APK signing-key rotation** (APK Signature Scheme v3):
+
+1. A private upload key (`commissionprep-upload.jks`, alias `upload`, RSA 4096) was generated and handed to the owner. **It is not in this repository.** Keep two offline copies: if it is lost, the app can never be updated again.
+2. Add three repository secrets (Settings → Secrets and variables → Actions → New repository secret):
+   - `ANDROID_UPLOAD_KEYSTORE_B64`: the keystore file in base64 (`base64 -w0 commissionprep-upload.jks`)
+   - `ANDROID_UPLOAD_KEYSTORE_PASSWORD`: its password
+   - `ANDROID_UPLOAD_KEY_ALIAS`: `upload`
+3. From the next build, CI creates a signing lineage (old key → new key) with `apksigner rotate` and signs with both (`--rotation-min-sdk-version 28`). Phones with the old app accept the update. From then on, **Android 9+ accepts only APKs signed by the new key**, so the public key is useless against those phones.
+4. Residual risk: Android 7–8 phones (API 24–27) do not support rotation and still trust the old key. That is a small share of phones; raising `minSdkVersion` to 28 would close it entirely.
+
+Without the secrets, CI still builds a non-debuggable release APK signed with the legacy key, so updates keep working.
+
+For Google Play, use Play App Signing with the same upload key and build `bundleRelease` (AAB).
 - In the app, the AI coach and cloud backup need a hosted server. Everything else works offline.

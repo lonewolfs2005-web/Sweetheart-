@@ -40,12 +40,26 @@ test('official cut-offs are complete and plausible', () => {
 });
 
 test('answer key parser: numbered, plain letters, dropped questions', () => {
-  assert.deepEqual(parseKey('1-b 2-D 3) a 4. c', 4), [1, 3, 0, 2]);
-  assert.deepEqual(parseKey('BDAC', 4), [1, 3, 0, 2]);
-  assert.deepEqual(parseKey('b d x c', 4), [1, 3, 'X', 2]);
-  assert.deepEqual(parseKey('1-a 3-c 2-*', 3), [0, 'X', 2]);
+  assert.deepEqual([...parseKey('1-b 2-D 3) a 4. c', 4)], [1, 3, 0, 2]);
+  assert.deepEqual([...parseKey('BDAC', 4)], [1, 3, 0, 2]);
+  assert.deepEqual([...parseKey('b d x c', 4)], [1, 3, 'X', 2]);
+  assert.deepEqual([...parseKey('1-a 3-c 2-*', 3)], [0, 'X', 2]);
   const k = parseKey('', 5);
   assert.equal(k.filter((x) => x != null).length, 0);
+});
+
+test('answer key parser: UPSC four-series table uses the chosen series column', () => {
+  const table = '1 C B A D\n2 A D C B\n3 (b) (a) (d) (c)\n4 C B A D';
+  const as = (k) => [...k];
+  assert.deepEqual(as(parseKey(table, 4, 'A')), [2, 0, 1, 2]);
+  assert.deepEqual(as(parseKey(table, 4, 'B')), [1, 3, 0, 1]);
+  assert.deepEqual(as(parseKey(table, 4, 'D')), [3, 1, 2, 3]);
+  assert.equal(parseKey(table, 4, 'C').format, 'table');
+  // A short numbered key must not fall back to reading letters out of order.
+  assert.deepEqual(as(parseKey('1-a, 2-b, 3-e', 3)), [0, 1, null]);
+  assert.deepEqual(as(parseKey('Q1 B Q2 (c) Q3. d', 3)), [1, 2, 3]);
+  // Letters inside words are not answers.
+  assert.deepEqual(as(parseKey('1 Ab 2 c', 2)), [null, 2]);
 });
 
 test('answer sheet scoring uses CDS marking (−1/3 of question marks)', () => {

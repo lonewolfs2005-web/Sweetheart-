@@ -1,17 +1,46 @@
 # Testing Report
 
-**Build:** 1.2.1 · **Date:** 16 Dec 2026 · **Environment:** Node 22.23, Chromium (Playwright), Linux
+**Build:** 1.3.0 · **Date:** 18 Dec 2026 · **Environment:** Node 22.23, Chromium (Playwright), Linux
 
 ## Summary
 
 | Suite | Command | Result |
 |---|---|---|
-| Unit, content & API tests | `npm test` | **51 / 51 passed** |
+| Unit, content & API tests | `npm test` | **57 / 57 passed** |
 | End-to-end browser smoke test (mobile 390×844 + desktop) | `npm run test:e2e` | **26 / 26 steps passed, 0 JavaScript errors** |
 
-| Lighthouse 12 (mobile, local server) | `npx lighthouse http://127.0.0.1:8080/` | **Performance 99 · Accessibility 100 · Best practices 100 · SEO 100** (FCP 1.2 s, LCP 1.9 s, TBT 10 ms, CLS 0) |
+| Lighthouse 12 (mobile, local server) | `npx lighthouse http://127.0.0.1:8080/` | **Performance 100 · Accessibility 100 · Best practices 100 · SEO 100** (v1.3: FCP 1.0 s, LCP 1.6 s, TBT 10 ms, 102 KiB) |
 
 Both suites run in CI on every push (`.github/workflows/ci.yml`), along with a Docker build.
+
+## 00. v1.3 app review: flaws found and fixed
+
+A reviewer-style pass on v1.2.1 tested every screen on a 320 px phone and in dark mode, ran an axe-core WCAG 2 AA scan and Lighthouse, inspected the APK, and probed edge cases. Results after the fixes:
+
+| Check | v1.2.1 | v1.3.0 |
+|---|---|---|
+| axe-core WCAG 2 A/AA violations (26 screens × 2 modes) | 5 rules, incl. dark-mode button contrast 2.3:1 on ~15 screens | **0** |
+| Screens scrolling sideways at 320 px | 4 | **0** |
+| Lighthouse performance / LCP / Home download | 96 / 2.6 s / 182 KiB | **100 / 1.6 s / 102 KiB** (screens load on demand) |
+| APK | debuggable, public signing key | release build; key rotation ready (`APP_STORE.md` → Signing) |
+
+| Flaw | Fix | Test |
+|---|---|---|
+| Answer sheet read UPSC's 4-series key table as series A for everyone | Parser picks the chosen series' column; live preview of what was read | `v12.test.js` table test; e2e switches to series C and checks the score |
+| A short numbered key ("1-a, 2-b, 3-e") fell back to reading letters and shifted answers | Numbered form is used whenever numbers are present | `v12.test.js` |
+| Saving failed silently when storage was full | Toast with what to do | manual (storage quota) |
+| "Export backup" did nothing in the Android app | Filesystem + Share plugins → Android share sheet | needs a device (see below) |
+| Cloud backup offered in the APK with no server | Explains it and points to file backup; Home reminds every 14 days | e2e |
+| Planner showed "−17 days" for a past date; 0 hours still planned 75 min | Past date flagged; study tasks scale to the hours set | `v13.test.js` |
+| GPS stopped when the screen locked | Background-geolocation foreground service with notification | needs a device |
+| Exact-alarm permission (Play-restricted) | Removed; reminders inexact | manifest |
+| 80% of questions labelled Medium (Easy practice repeated quickly) | Real levels for the original 161: now 95 / 295 / 118 (+69 new) | `v13.test.js` |
+| Military Aptitude 25 questions | +69 (94) | `v13.test.js` |
+| Wrong answer: "longest river flowing entirely within India" marked Ganga | Question reworded ("longest river in India"); explanation names the Godavari | review |
+| 3 vocabulary words tested twice | Replaced | `v13.test.js` |
+| Current affairs: 19 items, no official sources | 23 items, 18 quiz questions, 6+ with All India Radio/PIB/army.mil sources; each link labelled by type | `v13.test.js` |
+
+**Not verified here:** the APK was never run on a phone or emulator in this environment. Background GPS, the share-sheet export, reminders and microphone need a real-device check.
 
 ## 0. v1.2 features (`test/v12.test.js`, 15 tests)
 

@@ -17,6 +17,13 @@ concurrency:
 jobs:
   apk:
     runs-on: ubuntu-latest
+    env:
+      # Set these three repository secrets to sign with the private upload key
+      # (docs/APP_STORE.md → "Signing"). Without them the build is signed with the
+      # legacy public key only.
+      UPLOAD_KEYSTORE_B64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_B64 }}
+      UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+      UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -36,8 +43,25 @@ jobs:
           VERSION_CODE: ${{ github.run_number }}
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
-          cp app/build/outputs/apk/debug/app-debug.apk ../CommissionPrep.apk
+          ./gradlew assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk ../CommissionPrep.apk
+      - name: Sign with the private upload key (key rotation)
+        if: env.UPLOAD_KEYSTORE_B64 != ''
+        run: |
+          set -euo pipefail
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          umask 077
+          echo "$UPLOAD_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          OLD=(--ks android/app/debug.keystore --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android)
+          NEW=(--ks "$RUNNER_TEMP/upload.jks" --ks-key-alias "${UPLOAD_KEY_ALIAS:-upload}" --ks-pass env:UPLOAD_KEYSTORE_PASSWORD --key-pass env:UPLOAD_KEYSTORE_PASSWORD)
+          # Lineage: the legacy key vouches for the new key, so Android 9+ accepts the
+          # update and from then on accepts only APKs signed with the new key.
+          "$BT/apksigner" rotate --out "$RUNNER_TEMP/lineage" --old-signer "${OLD[@]}" --new-signer "${NEW[@]}"
+          "$BT/apksigner" sign "${OLD[@]}" --next-signer "${NEW[@]}" --lineage "$RUNNER_TEMP/lineage" \
+            --rotation-min-sdk-version 28 --out CommissionPrep-signed.apk CommissionPrep.apk
+          mv CommissionPrep-signed.apk CommissionPrep.apk
+          "$BT/apksigner" verify --verbose --print-certs CommissionPrep.apk | grep -E "Verified using|Signer|SHA-256" | head -20
+          rm -f "$RUNNER_TEMP/upload.jks"
       - uses: actions/upload-artifact@v4
         with:
           name: CommissionPrep-apk

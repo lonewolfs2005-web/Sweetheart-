@@ -2,7 +2,9 @@
 
 Exam rules change every year. This log records which facts in the app were checked, against what, and which are still uncertain. **Before each exam cycle, re-check every row against the latest official notification** (UPSC for CDS; the IAF careers portal for AFCAT). These are the only authoritative sources. The sources below are secondary (coaching and news sites) and were used for cross-checking only.
 
-Last checked: 16 Dec 2026.
+Last checked: 18 Dec 2026.
+
+**Corrected in v1.3:** gk-13 marked the Ganga as the "longest river flowing entirely within India". The Ganga flows on into Bangladesh, so that answer is the Godavari. The question now asks for the longest river in India (Ganga), and the explanation names the Godavari. gk-15 now notes India's claim to K2.
 
 ## Confirmed (several independent sources agree)
 

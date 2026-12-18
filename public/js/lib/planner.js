@@ -36,13 +36,16 @@ export const PHASES = {
 export function buildPlan({ examDate, today = new Date(), hours = 3, days = 6, target = 'both', weakSubjects = [], weakTopics = [], due = 0 }) {
   const start = new Date(today.getFullYear(), today.getMonth(), today.getDate());
   const end = examDate ? new Date(examDate + 'T00:00:00') : null;
-  const daysLeft = end && !Number.isNaN(end.getTime()) ? Math.ceil((end - start) / DAY) : null;
+  const rawLeft = end && !Number.isNaN(end.getTime()) ? Math.ceil((end - start) / DAY) : null;
+  // A date that has passed is treated like no date (12-week plan) and flagged.
+  const passed = rawLeft != null && rawLeft < 0;
+  const daysLeft = passed ? null : rawLeft;
   const totalWeeks = daysLeft == null ? 12 : Math.max(1, Math.ceil(daysLeft / 7));
   const w = { ...(WEIGHTS[target] || WEIGHTS.both) };
   for (const s of weakSubjects) if (w[s]) w[s] *= 1.5;
   const subjects = Object.keys(w);
   const sum = subjects.reduce((a, s) => a + w[s], 0);
-  const minutesPerDay = Math.max(30, Math.round(hours * 60));
+  const minutesPerDay = Math.max(30, Math.round((Number(hours) || 0) * 60));
   const share = Object.fromEntries(subjects.map((s) => [s, w[s] / sum]));
 
   const weeks = [];
@@ -73,11 +76,17 @@ export function buildPlan({ examDate, today = new Date(), hours = 3, days = 6, t
     if (timed) q.set('timed', '1');
     tasks.push({ kind: 'study', label: `${s}${topic && week0?.phase !== 'revision' ? ` · ${topic}` : ''}${timed ? ' (timed)' : ''}`, minutes: Math.round(studyMin / todays.length), href: `#/practice/run?${q}` });
   }
+  // Keep study tasks inside the hours the person set (fitness is separate).
+  const studyTotal = tasks.reduce((a, t) => a + t.minutes, 0) + 15;
+  if (studyTotal > minutesPerDay) {
+    const f = minutesPerDay / studyTotal;
+    for (const t of tasks) t.minutes = Math.max(5, Math.round(t.minutes * f / 5) * 5);
+  }
   // A full mock on fixed weekdays according to the phase.
   const weekday = start.getDay(); // 0 = Sunday
   const mockDays = { foundation: [0], practice: [3, 0], revision: [1, 3, 5] }[week0?.phase || 'foundation'];
   if (mockDays.includes(weekday)) tasks.push({ kind: 'mock', label: 'Full-length mock (exam conditions)', minutes: 120, href: '#/practice' });
-  tasks.push({ kind: 'current', label: 'Current affairs: read one item and explain it aloud in 1 minute', minutes: 15, href: '#/current' });
+  tasks.push({ kind: 'current', label: 'Current affairs: read one item and explain it aloud in 1 minute', minutes: minutesPerDay < 60 ? 5 : 15, href: '#/current' });
   tasks.push({ kind: 'fitness', label: 'Fitness: today\'s session from the 12-week plan', minutes: 40, href: '#/fitness' });
-  return { daysLeft, totalWeeks, weeks, tasks, phase: week0?.phase || 'foundation' };
+  return { daysLeft, passed, totalWeeks, weeks, tasks, minutesPerDay, phase: week0?.phase || 'foundation' };
 }

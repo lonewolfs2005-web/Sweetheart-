@@ -22,7 +22,7 @@ export function defaultState() {
     sd360: { responses: [] },                  // what others say about you
     speak: [],                                 // speak-aloud practice sessions
     current: { done: {} },                     // current-affairs pack progress
-    settings: { theme: 'auto', sync: { enabled: false, id: '', key: '' }, reminders: { on: false, study: '19:00', run: '06:00' } },
+    settings: { theme: 'auto', sync: { enabled: false, id: '', key: '' }, reminders: { on: false, study: '19:00', run: '06:00' }, lastBackup: 0 },
     updatedAt: 0,
   };
 }
@@ -82,7 +82,11 @@ export function createStore(storage = safeLocalStorage()) {
       next.updatedAt = Date.now();
       state = normalize(next);
       try { storage?.setItem(STORAGE_KEY, JSON.stringify(state)); }
-      catch (e) { console.warn('Storage full or unavailable', e); }
+      catch (e) {
+        console.warn('Storage full or unavailable', e);
+        // Tell the person, not just the console: their latest change was not saved.
+        globalThis.dispatchEvent?.(new CustomEvent('cp-save-failed', { detail: String(e?.name || e) }));
+      }
       listeners.forEach((l) => l(state));
       return state;
     },

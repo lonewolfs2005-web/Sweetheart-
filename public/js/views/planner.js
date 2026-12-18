@@ -37,7 +37,9 @@ export default function planner({ store, rerender }) {
   };
 
   return h('div', {},
-    pageTitle('Study planner', plan.daysLeft != null ? `${plan.daysLeft} days to your exam · ${plan.totalWeeks} weeks · phase: ${PHASES[plan.phase].label}` : 'Set your exam date in Settings for a dated plan. Showing a 12-week plan.'),
+    pageTitle('Study planner', plan.passed ? 'Your exam date has passed. Set your next exam date in Settings. Showing a 12-week plan meanwhile.'
+      : plan.daysLeft === 0 ? `Exam day: good luck! Light revision only. · phase: ${PHASES[plan.phase].label}`
+        : plan.daysLeft != null ? `${plan.daysLeft} day${plan.daysLeft === 1 ? '' : 's'} to your exam · ${plan.totalWeeks} week${plan.totalWeeks === 1 ? '' : 's'} · phase: ${PHASES[plan.phase].label}` : 'Set your exam date in Settings for a dated plan. Showing a 12-week plan.'),
     card(
       h('div', { class: 'spread' }, h('h2', {}, `Today · ${doneCount}/${plan.tasks.length} done`), link('Settings', '#/settings', 'small')),
       h('p', { class: 'small muted' }, PHASES[plan.phase].note),

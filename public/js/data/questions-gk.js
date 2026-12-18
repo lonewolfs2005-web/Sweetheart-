@@ -21,9 +21,9 @@ export const GK = [
   q(11, 'History', 'Who was known as the "Iron Man of India"?', ['Bal Gangadhar Tilak', 'Sardar Vallabhbhai Patel', 'Lala Lajpat Rai', 'Jawaharlal Nehru'], 1, 'Sardar Patel integrated the princely states.'),
   q(12, 'History', 'The Partition of Bengal was announced by Lord Curzon in:', ['1905', '1911', '1899', '1919'], 0, '1905; it was annulled in 1911.'),
   // Geography
-  q(13, 'Geography', 'Which is the longest river flowing entirely within India?', ['Godavari', 'Ganga', 'Krishna', 'Narmada'], 1, 'The Ganga is the longest river in India. (Godavari is the longest peninsular river.)'),
+  q(13, 'Geography', 'Which is the longest river in India?', ['Godavari', 'Ganga', 'Krishna', 'Narmada'], 1, 'The Ganga (about 2,525 km) is the longest river in India. The Godavari (about 1,465 km) is the longest river flowing entirely within India and the longest peninsular river.'),
   q(14, 'Geography', 'The Tropic of Cancer does NOT pass through which state?', ['Rajasthan', 'Odisha', 'Tripura', 'Jharkhand'], 1, 'It passes through Gujarat, Rajasthan, MP, Chhattisgarh, Jharkhand, West Bengal, Tripura and Mizoram — not Odisha.'),
-  q(15, 'Geography', 'Which is the highest peak located in India?', ['Nanda Devi', 'Kangchenjunga', 'Kamet', 'Anamudi'], 1, 'Kangchenjunga (8,586 m) on the Sikkim–Nepal border.'),
+  q(15, 'Geography', 'Which of these peaks is the highest?', ['Nanda Devi', 'Kangchenjunga', 'Kamet', 'Anamudi'], 1, 'Kangchenjunga (8,586 m) on the Sikkim–Nepal border is the highest peak in Indian-administered territory. India also claims K2 (8,611 m), which lies in Pakistan-occupied Gilgit-Baltistan.'),
   q(16, 'Geography', 'Siachen Glacier lies in which mountain range?', ['Pir Panjal', 'Zanskar', 'Karakoram', 'Shivalik'], 2, 'The Siachen Glacier is in the eastern Karakoram.'),
   q(17, 'Geography', 'Which strait separates India and Sri Lanka?', ['Strait of Malacca', 'Palk Strait', 'Bab-el-Mandeb', 'Strait of Hormuz'], 1, 'The Palk Strait.'),
   q(18, 'Geography', 'Which is the largest ocean?', ['Atlantic', 'Indian', 'Pacific', 'Arctic'], 2, 'The Pacific Ocean.'),

@@ -67,8 +67,30 @@ export async function startDictation(onText, lang = 'en-IN') {
 // ---------------------------------------------------------------- GPS
 export const gpsSupported = () => isNative() || !!globalThis.navigator?.geolocation;
 
-// onPos({lat, lon, acc, t}). Returns { stop() }.
+// onPos({lat, lon, acc, t}). Returns { stop(), background }.
+// In the Android app, tracking runs in a foreground service with a visible
+// "Run in progress" notification, so it keeps counting with the screen off or
+// another app open. Elsewhere it falls back to normal GPS (screen must stay on).
 export async function watchGps(onPos, onError) {
+  const B = plugin('BackgroundGeolocation');
+  if (B) {
+    const id = await B.addWatcher({
+      backgroundTitle: 'CommissionPrep: run in progress',
+      backgroundMessage: 'Tracking distance. Open the app to pause or finish.',
+      requestPermissions: true, stale: false, distanceFilter: 0,
+    }, (loc, err) => {
+      if (err) {
+        if (err.code === 'NOT_AUTHORIZED') {
+          const msg = 'Location permission was denied. Allow it in Android settings → Apps → CommissionPrep → Permissions.';
+          onError?.(new Error(msg));
+          if (globalThis.confirm?.('Location is off for this app. Open settings to allow it?')) B.openSettings();
+        } else onError?.(err);
+        return;
+      }
+      if (loc) onPos({ lat: loc.latitude, lon: loc.longitude, acc: loc.accuracy, t: loc.time || Date.now() });
+    });
+    return { stop: () => B.removeWatcher({ id }), background: true };
+  }
   const G = plugin('Geolocation');
   if (G) {
     const p = await G.requestPermissions().catch(() => ({ location: 'denied' }));
@@ -111,5 +133,24 @@ export async function scheduleReminders({ on, study, run }) {
     { id: 101, title: 'Study time', body: "Open your planner: today's tasks are ready.", schedule: { on: at(study), allowWhileIdle: true } },
     { id: 102, title: 'Fitness', body: 'Time for your run or workout. Log it in the app.', schedule: { on: at(run), allowWhileIdle: true } },
   ] });
-  return `Daily reminders set for ${study} (study) and ${run} (fitness).`;
+  return `Daily reminders set for about ${study} (study) and ${run} (fitness). Android may deliver them a few minutes late to save battery.`;
+}
+
+// ---------------------------------------------------------------- files
+// Save a text file the person can keep. Android apps ignore browser downloads,
+// so in the app the file is written to the cache and handed to the Android
+// share sheet (save to Files or Drive, send on WhatsApp or email).
+export async function saveTextFile(name, text, mime = 'application/json') {
+  const F = plugin('Filesystem'), S = plugin('Share');
+  if (F && S) {
+    const { uri } = await F.writeFile({ path: name, data: text, directory: 'CACHE', encoding: 'utf8' });
+    await S.share({ title: name, dialogTitle: 'Save or send your backup', files: [uri] });
+    return 'shared';
+  }
+  const url = URL.createObjectURL(new Blob([text], { type: mime }));
+  const a = document.createElement('a');
+  a.href = url; a.download = name;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  return 'downloaded';
 }
