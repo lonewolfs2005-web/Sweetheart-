@@ -36,6 +36,8 @@ No passwords, emails, phone numbers or payment data are collected, which removes
 | S16 | **CSRF** | No cookies or ambient credentials; all state-changing calls need a bearer key or are harmless (telemetry, coach). | ✅ N/A |
 | S17 | **Inline styles** | CSP allows `style-src 'unsafe-inline'` because the UI sets `element.style` (CSSOM, not markup). This does not enable script execution. | ⚠️ Low, accepted |
 | S18 | **Sync key on device** | The key is kept in localStorage, so anyone with the unlocked phone can read it. This is documented in the UI ("keep them private"). | ⚠️ Low, accepted |
+| S20 | **Android signing key** | ≤ v1.2.1 APKs were debuggable and signed with a key that is public in the repo. v1.3: release (non-debuggable) build; signing-key rotation to a private key held in GitHub secrets (`docs/APP_STORE.md` → Signing). | ✅ once the secrets are added; ⚠️ Android 7–8 keep trusting the old key |
+| S21 | **Saving fails silently** | A full phone made `localStorage` writes fail with only a console warning. v1.3 shows a toast asking the user to free space and export a backup. | ✅ |
 | S19 | **Rate limiter is in-memory** | Limits reset on restart and are not shared across instances. Move to Redis before horizontal scaling (`ARCHITECTURE.md` §5). | ⚠️ Medium at scale; fine for a single instance |
 
 ## 3. Verification

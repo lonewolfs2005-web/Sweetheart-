@@ -55,7 +55,16 @@ CommissionPrep is **local-first**. There are two storage layers:
     "interview": { "<question text>": "<answer ≤ 4000 chars>" },
     "olq": { "Initiative": 3, "chk:doc-0": 1 }   // OLQ self-ratings and checklist ticks
   },
+  "omr": {                                   // official-paper answer sheets
+    "drafts": { "cds-2025-II:maths": { "answers": {"1":"a"}, "flags": {"7":1}, "series": "A", "elapsed": 600 } },
+    "results": [{ "id": "cds-2025-II", "paper": "maths", "date": 0, "correct": 60, "wrong": 20, "score": 53.33, "max": 100 }]  // ≤ 200
+  },
+  "planner": { "hours": 3, "days": 6, "weak": ["Elementary Mathematics"], "done": { "2026-12-16:0": true } },
+  "sd360": { "responses": [{ "role": "parent", "name": "", "date": 0, "ratings": { "Initiative": 4 }, "text": "" }] },  // ≤ 30
+  "speak": [{ "date": 0, "kind": "interview|narration|lecturette", "prompt": "", "seconds": 90, "words": 210, "wpm": 140, "score": 72 }],  // ≤ 200
+  "current": { "done": { "2026-12:3": true } },
   "settings": {
+    "reminders": { "on": false, "study": "19:00", "run": "06:00" },
     "theme": "auto|light|dark",
     "sync": { "enabled": false, "id": "uuid", "key": "64 hex chars (device only)" }
   }

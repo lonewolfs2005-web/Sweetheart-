@@ -103,6 +103,8 @@ export default function fitness({ store, rerender }) {
           return h('tr', {}, h('td', {}, e.name), h('td', { class: 'num' }, `${it.min} ${e.unit}`), h('td', { class: 'num' }, `${it.target} ${e.unit}`), h('td', { class: 'num' }, bv == null ? '—' : `${bv} ${e.unit}`), h('td', {}, status));
         })))),
       h('p', { class: 'notice' }, '"Minimum" values are the commonly published guidance and are not a formal test at the SSB. Academies test fitness during training, so train well above the minimum. Verify current standards on the official recruitment sites.')),
+    card(h('div', { class: 'spread' }, h('h2', {}, 'GPS run tracker'), h('a', { class: 'btn primary small', href: '#/fitness/run' }, 'Start a run')),
+      h('p', { class: 'small muted' }, 'Track distance, pace and splits with GPS, or time a 1.6 km / 2.4 km test that stops itself at the distance.')),
     card(h('h2', {}, 'Log a result'), form),
     card(h('div', { class: 'spread' }, h('h2', {}, 'Progress'), chartEx), chartBox),
     card(h('div', { class: 'spread' }, h('h2', {}, '12-week plan'), weekSel), planBox),

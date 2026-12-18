@@ -29,3 +29,11 @@ export const api = {
   put: (url, body, headers) => request('PUT', url, body, headers),
   del: (url, headers) => request('DELETE', url, null, headers),
 };
+
+// Is the CommissionPrep server reachable from here? (The Android app and the
+// web preview have no server yet; a static host answers with HTML, not JSON.)
+let metaCache = null;
+export async function serverMeta() {
+  if (!metaCache) metaCache = request('GET', '/api/meta').then((m) => (m && m.version ? m : null)).catch(() => null);
+  return metaCache;
+}

@@ -5,7 +5,11 @@ export function h(tag, attrs = {}, ...children) {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs || {})) {
     if (v == null || v === false) continue;
-    if (k === 'class') el.className = v;
+    if (k === 'class') {
+      el.className = v;
+      // Wide tables scroll sideways: make the box reachable by keyboard and named.
+      if (/\bscroll-x\b/.test(v) && !attrs.tabindex) { el.tabIndex = 0; el.setAttribute('role', 'region'); el.setAttribute('aria-label', attrs['aria-label'] || 'Table, scroll sideways to see all columns'); }
+    }
     else if (k === 'style' && typeof v === 'object') Object.assign(el.style, v);
     else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2).toLowerCase(), v);
     else if (k === 'value') el.value = v;

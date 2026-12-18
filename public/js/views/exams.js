@@ -6,7 +6,10 @@ function index() {
     pageTitle('Exams', 'CDS (UPSC) and AFCAT (IAF): pattern, eligibility, syllabus tracker and strategy.'),
     h('div', { class: 'grid' },
       Object.values(EXAMS).map((e) => h('a', { class: 'tile', href: `#/exams/${e.id}` }, h('h3', {}, e.name), h('p', { class: 'muted small' }, e.fullName), h('p', { class: 'small' }, e.conductedBy))),
-      h('a', { class: 'tile', href: '#/papers' }, h('h3', {}, 'Previous year papers'), h('p', { class: 'muted small' }, 'Last 10 years of CDS & AFCAT, with official sources and score tracking.')),
+      h('a', { class: 'tile', href: '#/papers' }, h('h3', {}, 'Previous year papers'), h('p', { class: 'muted small' }, 'All 60 official CDS papers 2017–2026 (UPSC PDFs) with an answer sheet, plus the AFCAT archive.')),
+      h('a', { class: 'tile', href: '#/cutoffs' }, h('h3', {}, 'Cut-offs & where you stand'), h('p', { class: 'muted small' }, 'Official CDS cut-offs 2018–2025 for IMA, INA, AFA and OTA, compared with your scores.')),
+      h('a', { class: 'tile', href: '#/current' }, h('h3', {}, 'Current affairs'), h('p', { class: 'muted small' }, 'Monthly defence and national packs with sources and quizzes.')),
+      h('a', { class: 'tile', href: '#/planner' }, h('h3', {}, 'Study planner'), h('p', { class: 'muted small' }, 'A dated plan to your exam that adapts to your weak topics.')),
     ),
     card(
       h('h2', {}, 'Official sources'),

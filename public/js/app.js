@@ -2,37 +2,44 @@ import { createStore } from './lib/store.js';
 import { h, kids } from './lib/ui.js';
 import { api } from './lib/api.js';
 import dashboard from './views/dashboard.js';
-import exams from './views/exams.js';
-import papers from './views/papers.js';
-import practice from './views/practice.js';
-import ssb from './views/ssb.js';
-import fitness from './views/fitness.js';
-import coach from './views/coach.js';
-import settings from './views/settings.js';
 
 export const store = createStore();
 
 // Route table: pattern → view(ctx). Views return a Node (or a Promise of one)
 // and may return a cleanup function on ctx.onLeave.
+// Screens other than Home are loaded on first visit, so the app starts fast.
+const loaded = {};
+const lazy = (file, pick = (m) => m.default) => (ctx) => {
+  // After the first visit the module is reused synchronously, so re-renders are instant.
+  if (loaded[file]) return pick(loaded[file])(ctx);
+  return import(`./views/${file}.js`).then((m) => { loaded[file] = m; return pick(m)(ctx); });
+};
 const routes = [
   [/^\/?$/, dashboard, 'home'],
-  [/^\/exams$/, exams.index, 'exams'],
-  [/^\/exams\/(cds|afcat)$/, exams.detail, 'exams'],
-  [/^\/papers$/, papers, 'exams'],
-  [/^\/practice$/, practice.index, 'practice'],
-  [/^\/practice\/run$/, practice.run, 'practice'],
-  [/^\/practice\/review$/, practice.review, 'practice'],
-  [/^\/practice\/history$/, practice.history, 'practice'],
-  [/^\/ssb$/, ssb.index, 'ssb'],
-  [/^\/ssb\/(\w+)$/, ssb.tool, 'ssb'],
-  [/^\/fitness$/, fitness, 'fitness'],
-  [/^\/coach$/, coach, 'ssb'],
-  [/^\/settings$/, settings, 'settings'],
+  [/^\/exams$/, lazy('exams', (m) => m.default.index), 'exams'],
+  [/^\/exams\/(cds|afcat)$/, lazy('exams', (m) => m.default.detail), 'exams'],
+  [/^\/papers$/, lazy('papers'), 'exams'],
+  [/^\/papers\/omr$/, lazy('omr'), 'exams'],
+  [/^\/cutoffs$/, lazy('cutoffs'), 'exams'],
+  [/^\/current$/, lazy('current'), 'exams'],
+  [/^\/planner$/, lazy('planner'), 'home'],
+  [/^\/fitness\/run$/, lazy('run'), 'fitness'],
+  [/^\/practice$/, lazy('practice', (m) => m.default.index), 'practice'],
+  [/^\/practice\/run$/, lazy('practice', (m) => m.default.run), 'practice'],
+  [/^\/practice\/review$/, lazy('practice', (m) => m.default.review), 'practice'],
+  [/^\/practice\/history$/, lazy('practice', (m) => m.default.history), 'practice'],
+  [/^\/ssb$/, lazy('ssb', (m) => m.default.index), 'ssb'],
+  [/^\/ssb\/(\w+)$/, lazy('ssb', (m) => m.default.tool), 'ssb'],
+  [/^\/fitness$/, lazy('fitness'), 'fitness'],
+  [/^\/coach$/, lazy('coach'), 'ssb'],
+  [/^\/settings$/, lazy('settings'), 'settings'],
 ];
 
 let cleanup = null;
 
+let renderSeq = 0;
 async function render() {
+  const seq = ++renderSeq;
   const raw = location.hash.replace(/^#/, '') || '/';
   const [path, qs] = raw.split('?');
   const params = Object.fromEntries(new URLSearchParams(qs || ''));
@@ -52,6 +59,7 @@ async function render() {
     reportError(e);
     node = h('div', { class: 'card' }, h('h1', {}, 'Something went wrong'), h('p', {}, 'This screen failed to load. Your data is safe on this device.'), h('a', { href: '#/' }, 'Go home'));
   }
+  if (seq !== renderSeq) return; // the person already moved on to another screen
   main.replaceChildren(...kids(node));
   main.focus({ preventScroll: true });
   window.scrollTo(0, 0);
@@ -75,10 +83,17 @@ window.addEventListener('error', (e) => reportError(e.error || e.message));
 window.addEventListener('unhandledrejection', (e) => reportError(e.reason));
 
 applyTheme(store.get().settings.theme);
+let saveWarned = 0;
+window.addEventListener('cp-save-failed', () => {
+  if (Date.now() - saveWarned < 60000) return;
+  saveWarned = Date.now();
+  import('./lib/ui.js').then(({ toast }) => toast('Could not save: your phone storage is full. Free some space, then export a backup in Settings.', 'bad'));
+});
 window.addEventListener('hashchange', render);
 render();
 
-if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+// The Android app already ships every file locally, so it needs no service worker.
+if ('serviceWorker' in navigator && location.protocol !== 'file:' && !window.Capacitor) {
   navigator.serviceWorker.register('/sw.js').catch(() => {});
 }
 

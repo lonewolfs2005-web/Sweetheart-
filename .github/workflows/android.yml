@@ -1,0 +1,80 @@
+name: Android APK
+# Builds an installable Android APK from public/ (Capacitor wrapper) and publishes it
+# as the GitHub release "app-latest", so it can be downloaded straight to a phone:
+# https://github.com/<owner>/<repo>/releases/tag/app-latest
+on:
+  push:
+    branches: [main, 'claude/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    env:
+      # Set these three repository secrets to sign with the private upload key
+      # (docs/APP_STORE.md → "Signing"). Without them the build is signed with the
+      # legacy public key only.
+      UPLOAD_KEYSTORE_B64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_B64 }}
+      UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+      UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - name: Copy the web app into the Android project
+        run: npx cap sync android
+      - name: Build APK
+        working-directory: android
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk ../CommissionPrep.apk
+      - name: Sign with the private upload key (key rotation)
+        if: env.UPLOAD_KEYSTORE_B64 != ''
+        run: |
+          set -euo pipefail
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          umask 077
+          echo "$UPLOAD_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          OLD=(--ks android/app/debug.keystore --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android)
+          NEW=(--ks "$RUNNER_TEMP/upload.jks" --ks-key-alias "${UPLOAD_KEY_ALIAS:-upload}" --ks-pass env:UPLOAD_KEYSTORE_PASSWORD --key-pass env:UPLOAD_KEYSTORE_PASSWORD)
+          # Lineage: the legacy key vouches for the new key, so Android 9+ accepts the
+          # update and from then on accepts only APKs signed with the new key.
+          "$BT/apksigner" rotate --out "$RUNNER_TEMP/lineage" --old-signer "${OLD[@]}" --new-signer "${NEW[@]}"
+          "$BT/apksigner" sign "${OLD[@]}" --next-signer "${NEW[@]}" --lineage "$RUNNER_TEMP/lineage" \
+            --rotation-min-sdk-version 28 --out CommissionPrep-signed.apk CommissionPrep.apk
+          mv CommissionPrep-signed.apk CommissionPrep.apk
+          "$BT/apksigner" verify --verbose --print-certs CommissionPrep.apk | grep -E "Verified using|Signer|SHA-256" | head -20
+          rm -f "$RUNNER_TEMP/upload.jks"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CommissionPrep-apk
+          path: CommissionPrep.apk
+      - name: Publish as release "app-latest"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete app-latest --yes --cleanup-tag || true
+          gh release create app-latest CommissionPrep.apk \
+            --target "$GITHUB_SHA" \
+            --title "CommissionPrep for Android (latest build)" \
+            --prerelease \
+            --notes "Built from ${GITHUB_REF_NAME} @ ${GITHUB_SHA::7} (build ${{ github.run_number }}).
+
+          **Install on your phone:** tap CommissionPrep.apk below, open the download, and allow 'Install unknown apps' for your browser when Android asks. Updates install over the old version and keep your data."

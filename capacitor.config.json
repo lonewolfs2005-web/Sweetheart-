@@ -1,0 +1,6 @@
+{
+  "appId": "app.commissionprep",
+  "appName": "CommissionPrep",
+  "webDir": "public",
+  "android": { "allowMixedContent": false }
+}

@@ -1,6 +1,8 @@
 import { h, card, pageTitle, btn, toast, link } from '../lib/ui.js';
 import { normalize } from '../lib/store.js';
 import { enableSync, push, pull, deleteRemote } from '../lib/sync.js';
+import { serverMeta } from '../lib/api.js';
+import { saveTextFile } from '../lib/native.js';
 
 function applyTheme(theme) {
   const root = document.documentElement;
@@ -33,12 +35,16 @@ export default function settings({ store, rerender }) {
   );
 
   // ---- backup
-  const exportData = () => {
+  const exportData = async () => {
     const data = structuredClone(store.get());
     data.settings.sync.key = ''; // never export the secret
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-    const a = h('a', { href: URL.createObjectURL(blob), download: `commissionprep-backup-${new Date().toISOString().slice(0, 10)}.json` });
-    document.body.append(a); a.click(); a.remove();
+    try {
+      const how = await saveTextFile(`commissionprep-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(data, null, 2));
+      store.update((st) => { st.settings.lastBackup = Date.now(); });
+      toast(how === 'shared' ? 'Choose where to keep your backup (Files, Drive, WhatsApp…)' : 'Backup file downloaded');
+    } catch (e) {
+      if (!/cancel/i.test(String(e?.message))) toast(`Could not save the backup: ${e?.message || e}`, 'bad');
+    }
   };
   const fileIn = h('input', { type: 'file', accept: 'application/json,.json', hidden: true, onChange: async (e) => {
     const f = e.target.files[0];
@@ -59,6 +65,13 @@ export default function settings({ store, rerender }) {
   const syncBox = h('div', {});
   const idIn = h('input', { placeholder: 'Sync ID', 'aria-label': 'Sync ID' });
   const keyIn = h('input', { placeholder: 'Sync key', 'aria-label': 'Sync key', type: 'password' });
+  const cloudCard = card(h('h2', {}, 'Cloud backup'), syncBox);
+  // Without a server, cloud backup cannot work: say so instead of offering it.
+  serverMeta().then((meta) => {
+    if (meta || sync.enabled) return;
+    syncBox.replaceChildren(h('p', {}, 'Cloud backup needs the CommissionPrep server, which is not running for this copy of the app yet.'),
+      h('p', { class: 'small' }, h('strong', {}, 'Until then: '), 'use "Export backup" above every week or two and keep the file in Google Drive, Files or WhatsApp. If you lose or reset this phone, "Import backup" brings everything back.'));
+  });
   if (sync.enabled) {
     syncBox.append(
       h('p', {}, 'Cloud backup is ON. Your data is saved to the server a few seconds after each change.'),
@@ -87,15 +100,15 @@ export default function settings({ store, rerender }) {
   return h('div', {},
     pageTitle('Settings'),
     card(h('h2', {}, 'Profile'), profile),
-    card(h('h2', {}, 'Backup & restore (file)'), h('p', { class: 'small muted' }, 'Download all your data as a file, or restore it on a new phone.'),
+    card(h('h2', {}, 'Backup & restore (file)'), h('p', { class: 'small muted' }, s.settings.lastBackup ? `Last backup: ${new Date(s.settings.lastBackup).toLocaleDateString()}. Save all your data as a file, or restore it on a new phone.` : 'You have not backed up yet. Save all your data as a file, or restore it on a new phone.'),
       h('div', { class: 'row' }, btn('Export backup', exportData), btn('Import backup', () => fileIn.click()), fileIn)),
-    card(h('h2', {}, 'Cloud backup'), syncBox),
+    cloudCard,
     card(h('h2', {}, 'Privacy'),
       h('p', {}, 'Your progress is stored on this device. Nothing is sent anywhere unless you turn on cloud backup or use the AI coach. Error reports contain no personal data.'),
-      h('p', {}, link('Read the full privacy policy', '/privacy.html'))),
+      h('p', {}, link('Read the full privacy policy', 'privacy.html'))),
     card(h('h2', {}, 'Danger zone'), btn('Erase all data on this device', () => {
       if (confirm('This permanently erases all progress on this device. Continue?')) { store.reset(); applyTheme('auto'); toast('All data erased'); location.hash = '#/'; }
     }, 'danger')),
-    h('p', { class: 'small muted' }, 'CommissionPrep v1.1.0 · Not affiliated with UPSC, the Indian Army, Indian Navy or Indian Air Force.'),
+    h('p', { class: 'small muted' }, 'CommissionPrep v1.3.0 · Not affiliated with UPSC, the Indian Army, Indian Navy or Indian Air Force.'),
   );
 }

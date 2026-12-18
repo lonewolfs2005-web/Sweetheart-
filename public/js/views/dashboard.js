@@ -1,6 +1,7 @@
-import { h, card, stat, pageTitle, link } from '../lib/ui.js';
+import { h, card, stat, pageTitle, link, today } from '../lib/ui.js';
+import { wordOfDay } from '../data/vocab.js';
 import { streak, daysUntil } from '../lib/store.js';
-import { weakTopics, dueMistakes } from '../lib/quiz.js';
+import { weakTopics, dueMistakes } from '../lib/analytics.js';
 
 const TIPS = [
   'Read one editorial today and write down five new words with example sentences.',
@@ -42,7 +43,7 @@ export default function dashboard({ store }) {
     ) : null,
     card(
       h('div', { class: 'stats' },
-        stat('Days to exam', d == null ? '—' : d < 0 ? 'Done' : String(d), s.profile.examDate ? s.profile.examDate : 'Set in Settings'),
+        stat('Days to exam', d == null ? '—' : d < 0 ? 'Passed' : String(d), d != null && d < 0 ? 'Set your next date in Settings' : s.profile.examDate ? s.profile.examDate : 'Set in Settings'),
         stat('Active-day streak', String(streak(allActive)), 'days in a row'),
         stat('Questions solved', String(totalQ)),
         stat('Accuracy', totalAttempted ? `${Math.round((totalCorrect / totalAttempted) * 100)}%` : '—', 'of attempted'),
@@ -50,12 +51,20 @@ export default function dashboard({ store }) {
         stat('Workouts logged', String(s.fitness.logs.length)),
       ),
     ),
-    card(h('h2', {}, "Today's task"), h('p', {}, tip)),
+    backupNudge(s),
+    plannerCard(s),
+    wordCard(),
+    card(h('h2', {}, 'Tip of the day'), h('p', {}, tip)),
     h('div', { class: 'grid' },
-      tile('#/practice', 'Practice & mocks', 'Topic-wise practice, full-length CDS/AFCAT mocks with real marking.'),
-      tile('#/papers', 'Previous papers (10 yrs)', 'Year-wise archive, official sources, and your scores.'),
+      tile('#/planner', 'Study planner', 'Your week-by-week plan to the exam and today\'s adaptive tasks.'),
+      tile('#/practice', 'Practice & mock series', '500+ question bank, unlimited maths/reasoning, 40 fixed full-length mocks.'),
+      tile('#/papers', 'Official UPSC papers', 'Every CDS paper 2017–2026 from UPSC, with an exam-style answer sheet.'),
+      tile('#/cutoffs', 'Cut-offs & where you stand', 'Official CDS cut-offs 2018–2025 against your scores.'),
+      tile('#/current', 'Current affairs', 'Monthly defence & national packs with sources and quizzes.'),
       tile('#/ssb', 'SSB & AFSB', '5-day procedure, OLQs, OIR, PPDT, TAT, WAT, SRT, SD, GTO, interview.'),
       tile('#/fitness', 'Fitness tracker', 'Log runs and reps, track standards, 12-week plan.'),
+      tile('#/fitness/run', 'GPS run tracker', 'Time your 1.6 / 2.4 km with GPS; weekly distance targets.'),
+      tile('#/ssb/speak', 'Speak-aloud practice', 'Answer interview questions out loud; get pace and filler-word feedback.'),
       tile('#/practice/review', `Mistake notebook${due ? ` (${due} due)` : ''}`, 'Spaced repetition of the questions you got wrong.'),
       tile('#/coach', 'AI coach', 'Feedback on your WAT, SRT, TAT stories and interview answers.'),
     ),
@@ -65,6 +74,40 @@ export default function dashboard({ store }) {
         link('Practise', `#/practice/run?subject=${encodeURIComponent(w.subject)}&topic=${encodeURIComponent(w.topic)}&count=10`)))),
     ) : null,
   );
+}
+
+// The plan needs the question bank's topic list, so it loads just after Home appears.
+function plannerCard(s) {
+  const slot = h('div', {}, card(h('h2', {}, "Today's plan"), h('p', { class: 'muted small' }, 'Loading…')));
+  import('../lib/planner.js').then(({ buildPlan }) => slot.replaceChildren(plannerCardBody(s, buildPlan))).catch(() => slot.replaceChildren());
+  return slot;
+}
+
+function plannerCardBody(s, buildPlan) {
+  const plan = buildPlan({ examDate: s.profile.examDate, hours: s.planner.hours, days: s.planner.days, target: s.profile.target, weakSubjects: s.planner.weak, weakTopics: weakTopics(s.attempts, 3), due: dueMistakes(s.mistakes).length });
+  const d = today();
+  const done = plan.tasks.filter((_, i) => s.planner.done[`${d}:${i}`]).length;
+  return card(h('div', { class: 'spread' }, h('h2', {}, `Today's plan · ${done}/${plan.tasks.length}`), link('Open planner', '#/planner', 'btn small')),
+    h('ul', { class: 'tasks compact' }, plan.tasks.slice(0, 4).map((t, i) => h('li', { class: s.planner.done[`${d}:${i}`] ? 'done' : '' }, h('a', { href: t.href }, t.label), h('span', { class: 'pill' }, `${t.minutes} min`)))));
+}
+
+// Data lives only on this phone, so remind people to keep a backup file.
+function backupNudge(s) {
+  const used = s.attempts.length + s.fitness.logs.length + s.ssb.wat.length + s.omr.results.length;
+  const age = Date.now() - (s.settings.lastBackup || 0);
+  if (used < 5 || age < 14 * 86400000) return null;
+  return h('p', { class: 'notice' }, s.settings.lastBackup ? 'Your last backup is over two weeks old. ' : 'Your progress is only on this phone. ',
+    link('Export a backup', '#/settings'), ' so a lost or reset phone does not wipe it.');
+}
+
+function wordCard() {
+  const w = wordOfDay(today());
+  return card(
+    h('p', { class: 'small muted' }, 'Word of the day'),
+    h('h2', {}, w.word, ' ', h('span', { class: 'small muted' }, `(${w.pos})`)),
+    h('p', {}, w.meaning),
+    h('p', { class: 'small' }, h('strong', {}, 'Synonym: '), w.syn, w.ant && w.ant !== '—' ? ' · ' : '', w.ant && w.ant !== '—' ? h('strong', {}, 'Antonym: ') : null, w.ant && w.ant !== '—' ? w.ant : null),
+    h('p', { class: 'small muted' }, `“${w.example}”`));
 }
 
 function tile(href, title, body) {
